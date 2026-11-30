@@ -36,6 +36,10 @@ public class BattleMagePartyUpdate extends PartyMemberMessage
 	static final int FX_GAIN_LESS = 1 << 10;
 	/** A drink's PKP scale: gains are bigger. */
 	static final int FX_GAIN_MORE = 1 << 11;
+	/** Wearing a Pink skirt: teammates see them bald, helmet hidden. */
+	static final int BALD = 1 << 12;
+	/** Cast a spell within the last 4 seconds (for Zaros's Ancient Accord). */
+	static final int CAST_RECENT = 1 << 13;
 
 	/** The sender's character name, so the list and head bars work even without the Party plugin on. */
 	String n;
@@ -51,6 +55,12 @@ public class BattleMagePartyUpdate extends PartyMemberMessage
 	boolean c;
 	/** When the sender joined this party, this visit (ms): after the creator, the earliest leads. */
 	long j;
+	/**
+	 * The sender's group within the party. Linked groups (an alliance) share one party but keep their
+	 * own leader, ready check, chat, voice link and god bonds; only the visuals are shared. Null from
+	 * versions before groups: counted as your own group.
+	 */
+	String g;
 
 	public BattleMagePartyUpdate()
 	{
@@ -73,10 +83,16 @@ public class BattleMagePartyUpdate extends PartyMemberMessage
 		return this;
 	}
 
+	BattleMagePartyUpdate group(String group)
+	{
+		this.g = group;
+		return this;
+	}
+
 	/** Same content, ignoring who sent it. */
 	boolean sameAs(BattleMagePartyUpdate o)
 	{
-		return o != null && s == o.s && h == o.h && c == o.c && j == o.j
+		return o != null && s == o.s && h == o.h && c == o.c && j == o.j && java.util.Objects.equals(g, o.g)
 			&& java.util.Objects.equals(f, o.f) && java.util.Objects.equals(n, o.n)
 			&& java.util.Objects.equals(a, o.a);
 	}

@@ -117,6 +117,12 @@ class PartySync
 
 	private final Map<Long, BattleMagePartyUpdate> received = new ConcurrentHashMap<>();
 	private final Map<Long, Long> heardAt = new ConcurrentHashMap<>();
+	/** When each member was first heard from this visit: a newcomer can't claim to have made the party. */
+	private final Map<Long, Long> firstHeard = new ConcurrentHashMap<>();
+	/** Members first heard this long after you joined arrived after you (ms). */
+	private static final long NEWCOMER_AFTER_MS = 10_000L;
+	/** Per-member gap for messages that play something on your screen (ms), by kind. */
+	private final Map<String, Long> lastPlayed = new ConcurrentHashMap<>();
 	private volatile Runnable onChange = () -> { };
 
 	/** What we last told the party; also how we show ourselves in our own list. */
@@ -157,6 +163,7 @@ class PartySync
 		ws.registerMessage(BattleMagePartyRespects.class);
 		ws.registerMessage(BattleMagePartyReady.class);
 		ws.registerMessage(BattleMagePartyVoice.class);
+		ws.registerMessage(BattleMagePartyLink.class);
 		// records older builds kept (who led which party, groups and their keys): no longer kept at all
 		for (String old : new String[]{"partyStanding", "groupBook", "groupKeyPrivate", "groupKeyPublic"})
 		{
@@ -181,6 +188,7 @@ class PartySync
 
 	void stop()
 	{
+		ws.unregisterMessage(BattleMagePartyLink.class);
 		ws.unregisterMessage(BattleMagePartyUpdate.class);
 		ws.unregisterMessage(BattleMagePartyExtras.class);
 		ws.unregisterMessage(BattleMagePartyBell.class);
@@ -208,6 +216,8 @@ class PartySync
 	{
 		received.clear();
 		heardAt.clear();
+		firstHeard.clear();
+		lastPlayed.clear();
 		players.clear();
 		rebuild.clear();
 		lastExtras = null;
@@ -269,6 +279,233 @@ class PartySync
 		return true;
 	}
 
+	/** Battle Mage parties (each group) hold this many players at most. */
+	static final int MAX_PARTY = 7;
+	/** Linked groups (an alliance) in one party at most. */
+	static final int MAX_GROUPS = 3;
+
+	private static final String GROUP_KEY = "partyGroup";
+	/** Your group within the party (see {@link BattleMagePartyUpdate#g}); null outside a party. */
+	private volatile String myGroup;
+	/** The passphrase your group's leader is moving the group to, while the move happens. */
+	private volatile String linkPending;
+
+	/** A party's own group id: a short hash of the passphrase it was made with (it can't be reversed). */
+	static String groupIdFor(String passphrase)
+	{
+		try
+		{
+			final byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(
+				("bmm-group|" + passphrase).getBytes("UTF-8"));
+			final StringBuilder sb = new StringBuilder();
+			for (int i = 0; i < 5; i++)
+			{
+				sb.append(String.format("%02x", h[i]));
+			}
+			return sb.toString();
+		}
+		catch (java.security.NoSuchAlgorithmException | java.io.UnsupportedEncodingException ex)
+		{
+			return Integer.toHexString(passphrase.hashCode());
+		}
+	}
+
+	/** The group you had in a party (passphrase, group), kept so a restart puts you back in it. */
+	private String[] savedGroup()
+	{
+		final String s = configManager.getConfiguration(BattleMageConfig.GROUP, GROUP_KEY);
+		if (s == null)
+		{
+			return null;
+		}
+		final int bar = s.lastIndexOf('|');
+		return bar <= 0 ? null : new String[]{s.substring(0, bar), s.substring(bar + 1)};
+	}
+
+	private void rememberGroup(String passphrase)
+	{
+		if (myGroup != null)
+		{
+			configManager.setConfiguration(BattleMageConfig.GROUP, GROUP_KEY, passphrase + "|" + myGroup);
+		}
+	}
+
+	/** Is this party member in your group? (Members from before groups existed count as yours.) */
+	boolean sameGroup(long memberId)
+	{
+		final BattleMagePartyUpdate u = received.get(memberId);
+		return u != null && (u.g == null || myGroup == null || u.g.equals(myGroup));
+	}
+
+	/** How many groups share the party (1 when it isn't an alliance). */
+	int groupCount()
+	{
+		final java.util.Set<String> groups = new java.util.HashSet<>();
+		if (myGroup != null)
+		{
+			groups.add(myGroup);
+		}
+		for (Map.Entry<Long, BattleMagePartyUpdate> e : received.entrySet())
+		{
+			if (e.getValue().g != null && !e.getValue().h && party.getMemberById(e.getKey()) != null)
+			{
+				groups.add(e.getValue().g);
+			}
+		}
+		return Math.max(1, groups.size());
+	}
+
+	/** Everyone in the party, linked groups included. */
+	int allianceSize()
+	{
+		return party.isInParty() ? party.getMembers().size() : 0;
+	}
+
+	/**
+	 * Your group's leader: moves the whole group into the party with this passphrase (linking up with
+	 * the group there). Returns false for a passphrase that can't be used. Any thread.
+	 */
+	boolean linkTo(String passphrase)
+	{
+		return linkTo(passphrase, null);
+	}
+
+	/** As {@link #linkTo(String)}; a new group id (for a fresh party of the group's own) when not null. */
+	private boolean linkTo(String passphrase, String newGroup)
+	{
+		final String p = clean(passphrase);
+		if (p == null || !isLeader() || myGroup == null || p.equals(passphrase()))
+		{
+			return false;
+		}
+		final BattleMagePartyLink msg = new BattleMagePartyLink(p, myGroup);
+		msg.ng = newGroup;
+		party.send(msg);
+		if (newGroup != null)
+		{
+			myGroup = newGroup;
+		}
+		linkPending = p;
+		configManager.setConfiguration(BattleMageConfig.GROUP, LAST_KEY, p);
+		party.changeParty(p);
+		onChange.run();
+		return true;
+	}
+
+	/** Your group's leader: takes the group out of the alliance into a fresh party of its own. */
+	void unlink()
+	{
+		clientThread.invokeLater(() ->
+		{
+			if (isLeader() && groupCount() > 1)
+			{
+				// a party of the group's own: new players who join it with its passphrase land in the group
+				final String fresh = party.generatePassphrase();
+				linkTo(fresh, groupIdFor(fresh));
+			}
+		});
+	}
+
+	@Subscribe
+	public void onBattleMagePartyLink(BattleMagePartyLink e)
+	{
+		final PartyMember me = party.getLocalMember();
+		final String p = clean(e.p);
+		if (me == null || me.getMemberId() == e.getMemberId() || p == null || myGroup == null
+			|| !myGroup.equals(e.g) || e.getMemberId() != leaderId())
+		{
+			return;   // only your own group's leader moves your group
+		}
+		if (cleanGroup(e.ng) != null)
+		{
+			myGroup = cleanGroup(e.ng);
+		}
+		linkPending = p;
+		configManager.setConfiguration(BattleMageConfig.GROUP, LAST_KEY, p);
+		party.changeParty(p);
+		say("Your group's leader moved the group to another party.");
+	}
+
+	/**
+	 * A party over {@link #MAX_PARTY}: whoever joined last leaves again (with a message). Decided a few
+	 * seconds after joining, once everyone's join times have arrived; members not running the plugin
+	 * count as having been there first. Returns true when you've just left.
+	 */
+	private boolean checkFull()
+	{
+		final PartyMember me = party.getLocalMember();
+		if (me == null || party.getMembers().size() <= MAX_PARTY || joinedMs == 0L
+			|| System.currentTimeMillis() - joinedMs < 4000L || createdThis)
+		{
+			return false;
+		}
+		int before = 0;
+		for (PartyMember m : party.getMembers())
+		{
+			if (m.getMemberId() == me.getMemberId())
+			{
+				continue;
+			}
+			final BattleMagePartyUpdate u = received.get(m.getMemberId());
+			if (u != null && !sameGroup(m.getMemberId()))
+			{
+				continue;   // a linked group has its own 7
+			}
+			if (u == null || u.c || u.j <= 0 || u.j < joinedMs
+				|| (u.j == joinedMs && m.getMemberId() < me.getMemberId()))
+			{
+				before++;
+			}
+		}
+		if (before >= MAX_PARTY)
+		{
+			say("That party is full: Battle Mage parties hold " + MAX_PARTY + " players at most.");
+			leave();
+			return true;
+		}
+		// an alliance holds MAX_GROUPS groups: the group that arrived last goes back out
+		final Map<String, Long> firstIn = new java.util.HashMap<>();
+		for (Map.Entry<Long, BattleMagePartyUpdate> e : received.entrySet())
+		{
+			final BattleMagePartyUpdate u = e.getValue();
+			if (u.g != null && party.getMemberById(e.getKey()) != null)
+			{
+				firstIn.merge(u.g, u.j <= 0 ? Long.MAX_VALUE : u.j, Math::min);
+			}
+		}
+		if (myGroup != null)
+		{
+			firstIn.merge(myGroup, joinedMs, Math::min);
+		}
+		if (firstIn.size() > MAX_GROUPS)
+		{
+			int earlier = 0;
+			final long mine = firstIn.getOrDefault(myGroup, joinedMs);
+			for (Map.Entry<String, Long> e : firstIn.entrySet())
+			{
+				if (!e.getKey().equals(myGroup) && (e.getValue() < mine
+					|| (e.getValue() == mine && e.getKey().compareTo(myGroup) < 0)))
+				{
+					earlier++;
+				}
+			}
+			if (earlier >= MAX_GROUPS)
+			{
+				say("That alliance is full: " + MAX_GROUPS + " linked groups at most.");
+				leave();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Your own party member id, or 0 outside a party. */
+	long myMemberId()
+	{
+		final PartyMember me = party.getLocalMember();
+		return me == null ? 0L : me.getMemberId();
+	}
+
 	void leave()
 	{
 		party.changeParty(null);
@@ -305,8 +542,24 @@ class PartySync
 	 * heartbeat, or when a newcomer needs it. While not sworn to a faction, one "stopped sharing"
 	 * message goes out so teammates drop you, then nothing.
 	 */
+	/** When the last game tick reached the party code (game ticks only run while logged in). */
+	private volatile long lastTickMs;
+
+	/**
+	 * Once a second: while you're logged out (no game ticks), the party box still redraws, so the
+	 * leader's buttons and joins/leaves show from the login screen too. Any thread.
+	 */
+	void idleRefresh()
+	{
+		if (party.isInParty() && System.currentTimeMillis() - lastTickMs > 2000L)
+		{
+			onChange.run();
+		}
+	}
+
 	void tick(boolean share, String name, Faction faction, int state, AuraMode aura)
 	{
+		lastTickMs = System.currentTimeMillis();
 		if (!party.isInParty() || party.getLocalMember() == null)
 		{
 			lastSent = null;
@@ -321,12 +574,23 @@ class PartySync
 		{
 			joinedMs = System.currentTimeMillis();
 		}
+		if (myGroup == null && party.getPartyPassphrase() != null)
+		{
+			// already in a party when the plugin started: your saved group there, else the party's own
+			final String pass = party.getPartyPassphrase();
+			final String[] saved = savedGroup();
+			myGroup = saved != null && saved[0].equals(pass) ? saved[1] : groupIdFor(pass);
+		}
 		BattleMagePartyUpdate now = (share
 			? new BattleMagePartyUpdate(name, faction == null ? null : faction.name(), state,
 				aura == null ? null : aura.name(), false)
-			: new BattleMagePartyUpdate(name, null, 0, null, true)).seniority(createdThis, joinedMs);
+			: new BattleMagePartyUpdate(name, null, 0, null, true)).seniority(createdThis, joinedMs).group(myGroup);
 		tickVoice();
 		tickReadyCheck();
+		if (checkFull())
+		{
+			return;
+		}
 		ticksSinceSend++;
 		boolean changed = !now.sameAs(lastSent);
 		boolean due = share && ticksSinceSend >= HEARTBEAT_TICKS;
@@ -542,6 +806,10 @@ class PartySync
 		final BattleMagePartyUpdate u = received.get(e.getMemberId());
 		final String name = u != null && u.n != null ? u.n : m.getDisplayName();
 		final WorldPoint at = e.x == 0 && e.y == 0 ? null : new WorldPoint(e.x, e.y, e.pl);
+		if (!playable("death", e.getMemberId(), 15_000L))
+		{
+			return;
+		}
 		clientThread.invoke(() ->
 		{
 			if (at != null && name != null && look.partyDeathCards())
@@ -576,26 +844,36 @@ class PartySync
 		}
 		// you count only while you're sharing as a Battle Mage, as you only do on everyone else's screens
 		final BattleMagePartyUpdate sent = lastSent;
-		final boolean meCounts = sent != null && !sent.h;
+		// (logged out, nothing is sent yet: you still count, so you can lead from the login screen)
+		final boolean meCounts = sent == null || !sent.h;
 		long best = meCounts ? me.getMemberId() : 0L;
 		boolean bestCreator = meCounts && createdThis;
 		long bestJoined = !meCounts || joinedMs == 0 ? Long.MAX_VALUE : joinedMs;
 		for (Map.Entry<Long, BattleMagePartyUpdate> e : received.entrySet())
 		{
 			final BattleMagePartyUpdate u = e.getValue();
-			if (party.getMemberById(e.getKey()) == null)
+			if (party.getMemberById(e.getKey()) == null || !sameGroup(e.getKey()))
 			{
 				continue;
 			}
-			final long joined = u.j <= 0 ? Long.MAX_VALUE : u.j;
+			// someone who arrived after you can't have made the party, or have joined before they
+			// arrived: their claims are capped at what you saw yourself
+			final Long seen = firstHeard.get(e.getKey());
+			final boolean newcomer = seen != null && joinedMs > 0 && seen - joinedMs > NEWCOMER_AFTER_MS;
+			final boolean creator = u.c && !newcomer;
+			long joined = u.j <= 0 ? Long.MAX_VALUE : u.j;
+			if (newcomer && joined < seen - NEWCOMER_AFTER_MS)
+			{
+				joined = seen - NEWCOMER_AFTER_MS;
+			}
 			final boolean better;
 			if (best == 0L)
 			{
 				better = true;
 			}
-			else if (u.c != bestCreator)
+			else if (creator != bestCreator)
 			{
-				better = u.c;
+				better = creator;
 			}
 			else if (joined != bestJoined)
 			{
@@ -608,7 +886,7 @@ class PartySync
 			if (better)
 			{
 				best = e.getKey();
-				bestCreator = u.c;
+				bestCreator = creator;
 				bestJoined = joined;
 			}
 		}
@@ -806,7 +1084,7 @@ class PartySync
 	public void onBattleMagePartyReady(BattleMagePartyReady e)
 	{
 		final PartyMember me = party.getLocalMember();
-		if (me == null || me.getMemberId() == e.getMemberId() || e.id == 0)
+		if (me == null || me.getMemberId() == e.getMemberId() || e.id == 0 || !sameGroup(e.getMemberId()))
 		{
 			return;
 		}
@@ -957,6 +1235,10 @@ class PartySync
 		if (me != null && me.getMemberId() == e.getMemberId())
 		{
 			return;   // your own line is shown as you send it
+		}
+		if (!sameGroup(e.getMemberId()))
+		{
+			return;   // a linked group's chat is their own
 		}
 		// one line a second per member at most, and a few a second from the whole party: anything
 		// faster is dropped, not queued
@@ -1157,7 +1439,7 @@ class PartySync
 		}
 		final PartyMember m = party.getMemberById(e.getMemberId());
 		final Faction f = faction(e.f);
-		if (m == null || f == null)
+		if (m == null || f == null || !playable("oath", e.getMemberId(), 10_000L))
 		{
 			return;
 		}
@@ -1252,8 +1534,10 @@ class PartySync
 		}
 		else
 		{
+			e.g = cleanGroup(e.g);
 			received.put(e.getMemberId(), e);
 			heardAt.put(e.getMemberId(), System.currentTimeMillis());
+			firstHeard.putIfAbsent(e.getMemberId(), System.currentTimeMillis());
 		}
 		onChange.run();
 	}
@@ -1285,6 +1569,7 @@ class PartySync
 		chatHeard.remove(e.getMemberId());
 		received.remove(e.getMemberId());
 		heardAt.remove(e.getMemberId());
+		firstHeard.remove(e.getMemberId());
 		players.remove(e.getMemberId());
 		avatar.forget(e.getMemberId());
 		onChange.run();
@@ -1294,14 +1579,31 @@ class PartySync
 	public void onPartyChanged(PartyChanged e)
 	{
 		reset();
+		endReadyCheck();
+		final String pass = e.getPassphrase();
+		if (linkPending != null && pass != null && pass.equals(linkPending))
+		{
+			// your group's leader moved the group: same group, same leader, chat and voice link
+			linkPending = null;
+			rememberGroup(pass);
+			chat.add(null, "Your group moved to a new party", true);
+			return;
+		}
+		linkPending = null;
 		chat.clear();
 		muted.clear();
-		endReadyCheck();
 		// a new visit: you lead it only if you just made it; nothing about it is kept afterwards
-		createdThis = e.getPassphrase() != null && e.getPassphrase().equals(createdPending);
+		createdThis = pass != null && pass.equals(createdPending);
 		createdPending = null;
-		joinedMs = e.getPassphrase() == null ? 0L : System.currentTimeMillis();
+		joinedMs = pass == null ? 0L : System.currentTimeMillis();
 		voiceLink = null;
+		// your group: the one you had in this party before (after a restart), else this party's own
+		final String[] saved = savedGroup();
+		myGroup = pass == null ? null : saved != null && saved[0].equals(pass) ? saved[1] : groupIdFor(pass);
+		if (pass != null)
+		{
+			rememberGroup(pass);
+		}
 		if (e.getPartyId() != null)
 		{
 			chat.add(null, "Joined the party", true);
@@ -1310,8 +1612,23 @@ class PartySync
 
 	// ------------------------------------------------------------------ reading
 
-	/** Everyone in your party, you first, in party order. Empty outside a party. Any thread. */
+	/** Everyone in your group (not linked groups), you first, in party order. Any thread. */
 	List<Mate> members()
+	{
+		final List<Mate> out = new ArrayList<>();
+		final boolean alone = groupCount() <= 1;
+		for (Mate m : everyone())
+		{
+			if (m.self || (alone && !m.battleMage) || sameGroup(m.memberId))
+			{
+				out.add(m);
+			}
+		}
+		return out;
+	}
+
+	/** Everyone in the party, linked groups too, you first. Empty outside a party. Any thread. */
+	private List<Mate> everyone()
 	{
 		List<Mate> out = new ArrayList<>();
 		if (!party.isInParty())
@@ -1375,10 +1692,11 @@ class PartySync
 	 */
 	Map<String, Mate> matesByName()
 	{
+		// linked groups too: they see each other's visuals
 		Map<String, Mate> out = new java.util.HashMap<>();
-		for (Mate m : mates())
+		for (Mate m : everyone())
 		{
-			if (m.loggedIn && m.name != null)
+			if (!m.self && m.battleMage && m.loggedIn && m.name != null)
 			{
 				out.put(net.runelite.client.util.Text.standardize(m.name), m);
 			}
@@ -1400,6 +1718,29 @@ class PartySync
 		{
 			return AuraMode.NONE;
 		}
+	}
+
+	/**
+	 * True at most once per gap for this kind of message from this member: a tampered client sending
+	 * the same thing over and over gets it played once, not on every message. Any thread.
+	 */
+	boolean playable(String kind, long memberId, long gapMs)
+	{
+		final long now = System.currentTimeMillis();
+		final String key = kind + "|" + memberId;
+		final Long last = lastPlayed.get(key);
+		if (last != null && now - last < gapMs)
+		{
+			return false;
+		}
+		lastPlayed.put(key, now);
+		return true;
+	}
+
+	/** A group id as Battle Mage Mode makes them (up to 16 lower-case hex digits), else null. */
+	static String cleanGroup(String g)
+	{
+		return g != null && g.matches("[0-9a-f]{1,16}") ? g : null;
 	}
 
 	private static Faction faction(String name)

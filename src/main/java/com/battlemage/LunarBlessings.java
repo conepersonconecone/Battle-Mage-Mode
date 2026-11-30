@@ -50,6 +50,18 @@ class LunarBlessings
 	private int pendingUntilTick;
 	private int magicXp = -1;
 
+	/**
+	 * A teammate says they cast on you. It only counts once the spell's effect is seen on you: a
+	 * message alone (from a tampered client) does nothing. Held this long waiting for the effect (ms).
+	 */
+	private static final long INCOMING_WAIT_MS = 3_000L;
+	private int incomingKind;
+	private String incomingFrom;
+	private long incomingUntilMs;
+	/** When the Heal Other / Vengeance Other effect last appeared on you (ms). */
+	private long healSeenMs;
+	private long vengSeenMs;
+
 	@Inject
 	LunarBlessings(Client client, ClientThread clientThread, PartyService party)
 	{
@@ -88,11 +100,25 @@ class LunarBlessings
 	@Subscribe
 	public void onGraphicChanged(GraphicChanged e)
 	{
+		final Actor a = e.getActor();
+		if (a != null && a == client.getLocalPlayer())
+		{
+			final long now = System.currentTimeMillis();
+			if (a.hasSpotAnim(SpotanimID.QUEST_LUNAR_SPELLBOOK_ENERGY_HEAL_SPOT_ANIM))
+			{
+				healSeenMs = now;
+			}
+			if (a.hasSpotAnim(SpotanimID.QUEST_LUNAR_SPELLBOOK_VENGEANCE_OTHER_SPOT_ANIM)
+				|| a.hasSpotAnim(SpotanimID.QUEST_LUNAR_SPELLBOOK_VENGEANCE_SPOT_ANIM))
+			{
+				vengSeenMs = now;
+			}
+			tryIncoming();
+		}
 		if (pendingKind == 0)
 		{
 			return;
 		}
-		final Actor a = e.getActor();
 		if (!(a instanceof Player) || a.getName() == null || !Text.standardize(a.getName()).equals(Text.standardize(pendingTarget)))
 		{
 			return;
@@ -152,7 +178,44 @@ class LunarBlessings
 		}
 		final PartyMember from = party.getMemberById(e.getMemberId());
 		final String name = from == null ? "A party member" : from.getDisplayName();
-		clientThread.invoke(() -> onBlessed.accept(e.k, name));
+		clientThread.invoke(() ->
+		{
+			incomingKind = e.k;
+			incomingFrom = name;
+			incomingUntilMs = System.currentTimeMillis() + INCOMING_WAIT_MS;
+			tryIncoming();
+		});
+	}
+
+	/** Client thread: applies a teammate's blessing once its effect has been seen on you (just before or after). */
+	private void tryIncoming()
+	{
+		if (incomingKind == 0)
+		{
+			return;
+		}
+		final long now = System.currentTimeMillis();
+		if (now > incomingUntilMs)
+		{
+			incomingKind = 0;
+			return;
+		}
+		final long seen = incomingKind == BattleMagePartyBlessing.HEAL ? healSeenMs : vengSeenMs;
+		if (seen > 0 && now - seen <= INCOMING_WAIT_MS)
+		{
+			final int kind = incomingKind;
+			incomingKind = 0;
+			// each effect seen on you counts once
+			if (kind == BattleMagePartyBlessing.HEAL)
+			{
+				healSeenMs = 0;
+			}
+			else
+			{
+				vengSeenMs = 0;
+			}
+			onBlessed.accept(kind, incomingFrom);
+		}
 	}
 
 	/** The party member id for a character name, or -1 if they aren't in your party. */

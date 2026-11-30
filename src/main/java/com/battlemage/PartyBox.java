@@ -58,6 +58,10 @@ class PartyBox extends JPanel
 	/** Each god's crest, sized for the banner beside the spellbook. */
 	private final Map<Faction, javax.swing.ImageIcon> crests = new java.util.EnumMap<>(Faction.class);
 	private final javax.swing.JCheckBox headBars = new javax.swing.JCheckBox("Show teammates' PKP status in game");
+	/** The four gods' crests under the title: lit while that god's bond is running in your party. */
+	private final JPanel godRow = new JPanel(new java.awt.GridLayout(1, 4, 6, 0));
+	private final Map<Faction, JLabel> godIcons = new java.util.EnumMap<>(Faction.class);
+	private java.util.function.Supplier<GodBonds.Snapshot> bonds = () -> GodBonds.Snapshot.EMPTY;
 
 	PartyBox(PartySync party, Appearance look, SpriteManager spriteManager, ItemManager itemManager, PartyAvatar avatar)
 	{
@@ -100,6 +104,25 @@ class PartyBox extends JPanel
 		title.setAlignmentX(Component.LEFT_ALIGNMENT);
 		title.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, title.getPreferredSize().height));
 		add(title);
+		add(Box.createVerticalStrut(4));
+
+		godRow.setOpaque(false);
+		godRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+		for (Faction f : Faction.values())
+		{
+			if (!f.isGod())
+			{
+				continue;
+			}
+			final JLabel l = new JLabel("", javax.swing.SwingConstants.CENTER);
+			l.setFont(FontManager.getRunescapeSmallFont());
+			l.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
+			l.setVerticalTextPosition(javax.swing.SwingConstants.BOTTOM);
+			godIcons.put(f, l);
+			godRow.add(l);
+		}
+		godRow.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 40));
+		add(godRow);
 		add(Box.createVerticalStrut(4));
 
 		headBars.setFont(FontManager.getRunescapeSmallFont());
@@ -156,7 +179,9 @@ class PartyBox extends JPanel
 		{
 			headBars.setSelected(look.partyHeadBars());
 		}
+		updateGodRow();
 		updateReadyRow();
+		updateLinkRow();
 		updateCopyButton();
 		updateVoiceButton();
 		syncMembers();
@@ -265,6 +290,62 @@ class PartyBox extends JPanel
 			out.add(new com.battlemage.party.PartyUi.Chip(b.word, b.color, b.meaning));
 		}
 		return out;
+	}
+
+	/** Where the party box reads the god bonds from (the plugin). */
+	void setBonds(java.util.function.Supplier<GodBonds.Snapshot> source)
+	{
+		bonds = source == null ? () -> GodBonds.Snapshot.EMPTY : source;
+		refresh();
+	}
+
+	/** Each god's crest: grey with nobody bonded, lit for a Bond (one dot) or a Pact (two). */
+	private void updateGodRow()
+	{
+		final boolean in = party.inParty();
+		godRow.setVisible(in);
+		if (!in)
+		{
+			return;
+		}
+		final GodBonds.Snapshot s = bonds.get();
+		for (Map.Entry<Faction, JLabel> e : godIcons.entrySet())
+		{
+			final Faction f = e.getKey();
+			final JLabel l = e.getValue();
+			final int tier = s.tier(f);
+			final javax.swing.ImageIcon c = crest(f);
+			if (c != null)
+			{
+				l.setIcon(tier > 0 ? c : new javax.swing.ImageIcon(faded(
+					net.runelite.client.util.ImageUtil.grayscaleImage(toImage(c)))));
+			}
+			l.setText(tier == 2 ? "\u25CF\u25CF" : tier == 1 ? "\u25CF" : " ");
+			l.setForeground(f.getPrimary());
+			l.setToolTipText(GodBonds.tooltip(f, s));
+		}
+	}
+
+	/** A grey crest at 45% strength: there, but clearly not lit. */
+	private static java.awt.image.BufferedImage faded(java.awt.image.BufferedImage src)
+	{
+		final java.awt.image.BufferedImage b = new java.awt.image.BufferedImage(
+			src.getWidth(), src.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+		final java.awt.Graphics2D g = b.createGraphics();
+		g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.45f));
+		g.drawImage(src, 0, 0, null);
+		g.dispose();
+		return b;
+	}
+
+	private static java.awt.image.BufferedImage toImage(javax.swing.ImageIcon icon)
+	{
+		final java.awt.image.BufferedImage b = new java.awt.image.BufferedImage(
+			Math.max(1, icon.getIconWidth()), Math.max(1, icon.getIconHeight()), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+		final java.awt.Graphics2D g = b.createGraphics();
+		icon.paintIcon(null, g, 0, 0);
+		g.dispose();
+		return b;
 	}
 
 	/** The god's crest for the banner (the panel's own 20px faction icon), or null. */
@@ -409,6 +490,11 @@ class PartyBox extends JPanel
 			readyRow.setOpaque(false);
 			readyShownFor = null;
 			controls.add(fill(readyRow));
+			controls.add(Box.createVerticalStrut(4));
+			linkRow = new JPanel(new java.awt.GridLayout(1, 0, 4, 0));
+			linkRow.setOpaque(false);
+			linkShownFor = null;
+			controls.add(fill(linkRow));
 			controls.add(Box.createVerticalStrut(2));
 			headBars.setSelected(look.partyHeadBars());
 			controls.add(fill(headBars));
@@ -533,6 +619,9 @@ class PartyBox extends JPanel
 	// ------------------------------------------------------------------ ready check
 
 	private JPanel readyRow;
+	/** Linking groups into an alliance: the leader's buttons, or for everyone else what's linked. */
+	private JPanel linkRow;
+	private String linkShownFor;
 	/** What the ready row was last built for, so it is only rebuilt when that changes. */
 	private String readyShownFor;
 
@@ -583,6 +672,83 @@ class PartyBox extends JPanel
 		}
 		readyRow.revalidate();
 		readyRow.repaint();
+	}
+
+	/**
+	 * The leader can link the group up with another group (an alliance: up to 3 groups share visuals,
+	 * each keeping its own leader, ready check, chat, voice link and god bonds) or take it back out.
+	 * Everyone else sees how big the alliance is.
+	 */
+	private void updateLinkRow()
+	{
+		if (linkRow == null || party.passphrase() == null)
+		{
+			return;
+		}
+		final boolean leader = party.isLeader();
+		final int groups = party.groupCount();
+		final int everyone = party.allianceSize();
+		final String key = leader + "|" + groups + "|" + everyone;
+		if (key.equals(linkShownFor))
+		{
+			return;
+		}
+		linkShownFor = key;
+		linkRow.removeAll();
+		if (leader)
+		{
+			JButton link = button("Link groups", "Enter another group's passphrase: your whole group joins them. "
+				+ "You share visuals, but keep your own leader, ready check, chat, voice link and god bonds "
+				+ "(up to " + PartySync.MAX_GROUPS + " groups)", e -> askLink());
+			link.setEnabled(groups < PartySync.MAX_GROUPS);
+			linkRow.add(link);
+			if (groups > 1)
+			{
+				linkRow.add(button("Unlink", "Take your group out of the alliance into a new party of its own",
+					e -> party.unlink()));
+			}
+		}
+		if (groups > 1)
+		{
+			JLabel info = new JLabel(groups + " groups linked, " + everyone + " players", javax.swing.SwingConstants.CENTER);
+			info.setFont(FontManager.getRunescapeSmallFont());
+			info.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
+			info.setToolTipText("Linked groups see each other's visuals. Your leader, ready check, chat, voice link "
+				+ "and god bonds are your group's own.");
+			if (leader)
+			{
+				linkRow.setLayout(new java.awt.GridLayout(0, 1, 0, 2));
+				final JPanel buttons = new JPanel(new java.awt.GridLayout(1, 0, 4, 0));
+				buttons.setOpaque(false);
+				while (linkRow.getComponentCount() > 0)
+				{
+					buttons.add(linkRow.getComponent(0));
+				}
+				linkRow.add(buttons);
+			}
+			linkRow.add(info);
+		}
+		linkRow.setVisible(linkRow.getComponentCount() > 0);
+		linkRow.revalidate();
+		linkRow.repaint();
+	}
+
+	private void askLink()
+	{
+		final String p = (String) JOptionPane.showInputDialog(this,
+			"The other group's passphrase (ask their leader to copy it for you).\n"
+				+ "Your whole group joins them; you share visuals but keep your own\n"
+				+ "leader, ready check, chat, voice link and god bonds.",
+			"Link groups", JOptionPane.PLAIN_MESSAGE, null, null, "");
+		if (p == null || p.trim().isEmpty())
+		{
+			return;
+		}
+		if (!party.linkTo(p))
+		{
+			JOptionPane.showMessageDialog(this, "That passphrase can't be used: letters, numbers and hyphens only.",
+				"Link groups", JOptionPane.ERROR_MESSAGE);
+		}
 	}
 
 	private String leaderName()

@@ -143,6 +143,9 @@ public class ContentPack
 		/** Worn items that swing PKP up or down at random on a timer - see {@link RandomPkp}. */
 		public Map<String, RandomPkp> randomPkpItems = new LinkedHashMap<>();
 
+		/** Worn items that make your own character look bald with no helmet, for you only (the Pink skirt). */
+		public List<String> baldItems = new ArrayList<>();
+
 		/** Equipment that makes you immune to Depletion while you are in the Wilderness. */
 		public List<String> wildernessDepletionImmuneItems = new ArrayList<>();
 
@@ -473,6 +476,8 @@ public class ContentPack
 	{
 		public java.util.List<Integer> animationIds = new java.util.ArrayList<>();
 		public Map<String, Integer> costs = new LinkedHashMap<>();
+		/** Powered staves that may autocast (every version of Thammaron's and the Accursed sceptre): each attack costs as above. */
+		public java.util.List<String> autocastItems = new java.util.ArrayList<>();
 	}
 
 	/**
@@ -505,6 +510,8 @@ public class ContentPack
 	{
 		public int amount;
 		public int everyMs = 1000;
+		/** When true, a swing never overloads (stops at the maximum) and never depletes (stops at empty). */
+		public boolean safe;
 	}
 
 	/** Worn chances that change an action, each in percent. */
@@ -906,6 +913,11 @@ public class ContentPack
 		public int maxSips = 5;
 		public int seconds = 30;
 		public List<String> items = new ArrayList<>();
+		/**
+		 * Worn items that make the first sip (when no alcohol is in effect) count as this many sips
+		 * (Bear feet: 5). The sips then last their normal time, worn or not.
+		 */
+		public Map<String, Integer> firstSipItems = new LinkedHashMap<>();
 	}
 
 	/**

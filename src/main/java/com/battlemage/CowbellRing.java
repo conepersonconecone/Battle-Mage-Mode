@@ -60,6 +60,11 @@ class CowbellRing
 	}
 	/** How far from the ringer he can appear, in tiles. */
 	private static final int REACH = 3;
+	/** A teammate's ring plays at most this often (ms): a tampered client can't spam it. */
+	private static final long RING_GAP_MS = 3_000L;
+	/** Their wizard only appears this close to them (tiles). */
+	private static final int SUMMON_NEAR = 10;
+	private final Map<Long, Long> lastRingHeard = new java.util.concurrent.ConcurrentHashMap<>();
 	/** How long he dances before vanishing. */
 	private static final long DANCE_MS = 10_000L;
 	/** The real Wise Old Man this close (in tiles) means no summoning: he's already here. */
@@ -144,10 +149,13 @@ class CowbellRing
 		}
 		final PartyMember who = party.getMemberById(e.getMemberId());
 		final String name = who == null ? null : who.getDisplayName();
-		if (name == null)
+		final long now = System.currentTimeMillis();
+		final Long last = lastRingHeard.get(e.getMemberId());
+		if (name == null || (last != null && now - last < RING_GAP_MS))
 		{
 			return;
 		}
+		lastRingHeard.put(e.getMemberId(), now);
 		clientThread.invoke(() ->
 		{
 			final Player ringer = findPlayer(name);
@@ -156,9 +164,11 @@ class CowbellRing
 				ring(ringer);
 			}
 			final Faction god = Faction.byName(e.f);
-			if (e.w && god != null && WIZARDS.containsKey(god))
+			final WorldPoint spot = new WorldPoint(e.x, e.y, e.pl);
+			// the wizard only comes next to a ringer you can see
+			if (e.w && god != null && WIZARDS.containsKey(god) && ringer != null
+				&& ringer.getWorldLocation().distanceTo(spot) <= SUMMON_NEAR)
 			{
-				final WorldPoint spot = new WorldPoint(e.x, e.y, e.pl);
 				summon(Text.standardize(name), god, spot, ringer == null ? null : ringer.getWorldLocation());
 			}
 		});

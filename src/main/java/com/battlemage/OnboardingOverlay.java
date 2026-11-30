@@ -86,6 +86,7 @@ public class OnboardingOverlay extends Overlay
 	private final Rules rules;
 	private final MouseManager mouseManager;
 	private final ConfigManager configManager;
+	private final net.runelite.client.ui.overlay.tooltip.TooltipManager tooltipManager;
 
 	/** Fired when the flow finishes - the plugin starts the PKP bar's reveal. */
 	private Runnable onComplete = () ->
@@ -122,8 +123,10 @@ public class OnboardingOverlay extends Overlay
 
 	@Inject
 	private OnboardingOverlay(Client client, Oath oath, Rules rules, MouseManager mouseManager,
-		ConfigManager configManager, CombatGate gate)
+		ConfigManager configManager, CombatGate gate,
+		net.runelite.client.ui.overlay.tooltip.TooltipManager tooltipManager)
 	{
+		this.tooltipManager = tooltipManager;
 		this.client = client;
 		this.gate = gate;
 		this.oath = oath;
@@ -276,6 +279,20 @@ public class OnboardingOverlay extends Overlay
 		if (screen == Screen.GODS)
 		{
 			renderGods(g, view);
+			// hover a god: what they bring a group (their Bond and Pact)
+			final net.runelite.api.Point mouse = client.getMouseCanvasPosition();
+			if (mouse != null)
+			{
+				for (Map.Entry<Faction, Rectangle> e : factionHits.entrySet())
+				{
+					final String tip = GodBonds.choiceTooltip(e.getKey());
+					if (tip != null && e.getValue().contains(mouse.getX(), mouse.getY()))
+					{
+						tooltipManager.add(new net.runelite.client.ui.overlay.tooltip.Tooltip(tip));
+						break;
+					}
+				}
+			}
 		}
 		else
 		{
