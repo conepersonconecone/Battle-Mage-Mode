@@ -1299,7 +1299,10 @@
         "Xochipaltic rosé",
         "Vodka",
         "Whisky"
-      ]
+      ],
+      "firstSipItems": {
+        "Bear feet": 5
+      }
     },
     "spellCostItems": {
       "Cursed amulet of magic": 150
@@ -2318,8 +2321,37 @@
         "Crystal staff (perfected)": 50,
         "Corrupted staff (basic)": 50,
         "Corrupted staff (attuned)": 50,
-        "Corrupted staff (perfected)": 50
-      }
+        "Corrupted staff (perfected)": 50,
+        "Warped sceptre": 50,
+        "Bone staff": 50,
+        "Trident of the seas": 50,
+        "Trident of the seas (e)": 50,
+        "Trident of the swamp": 50,
+        "Trident of the swamp (e)": 50,
+        "Sanguinesti staff": 50,
+        "Holy sanguinesti staff": 50,
+        "Tumeken's shadow": 50,
+        "Thammaron's sceptre": 50,
+        "Thammaron's sceptre (u)": 50,
+        "Thammaron's sceptre (a)": 50,
+        "Thammaron's sceptre (au)": 50,
+        "Accursed sceptre": 50,
+        "Accursed sceptre (u)": 50,
+        "Accursed sceptre (a)": 50,
+        "Accursed sceptre (au)": 50,
+        "Eye of ayak": 33,
+        "Zorya's tome": 33
+      },
+      "autocastItems": [
+        "Thammaron's sceptre",
+        "Thammaron's sceptre (u)",
+        "Thammaron's sceptre (a)",
+        "Thammaron's sceptre (au)",
+        "Accursed sceptre",
+        "Accursed sceptre (u)",
+        "Accursed sceptre (a)",
+        "Accursed sceptre (au)"
+      ]
     },
     "thrallBeads": {
       "items": [
@@ -2337,8 +2369,9 @@
     },
     "randomPkpItems": {
       "Jester cape": {
-        "amount": 50,
-        "everyMs": 1000
+        "amount": 10,
+        "everyMs": 1000,
+        "safe": true
       }
     },
     "setActionChances": {
@@ -2812,6 +2845,35 @@
             "Rangers' tunic"
           ]
         ]
+      },
+      "Shaman mask": {
+        "chance": 33,
+        "effect": "hitRestore",
+        "amount": 33,
+        "pieces": [
+          [
+            "Shaman mask"
+          ]
+        ]
+      },
+      "Demon feet + demonbane weapon": {
+        "chance": 50,
+        "effect": "noPkpChange",
+        "pieces": [
+          [
+            "Demon feet"
+          ],
+          [
+            "Silverlight",
+            "Darklight",
+            "Arclight",
+            "Emberlight",
+            "Burning claws",
+            "Scorching bow",
+            "Purging staff",
+            "Holy water"
+          ]
+        ]
       }
     },
     "setSpellChances": {
@@ -3175,6 +3237,36 @@
         "chance": 50,
         "free": [
           "ice"
+        ]
+      },
+      "Shoulder parrot": {
+        "chance": 25,
+        "free": [
+          "earth"
+        ]
+      },
+      "Lost bag": {
+        "chance": 25,
+        "free": [
+          "air"
+        ]
+      },
+      "Lost bag (red)": {
+        "chance": 25,
+        "free": [
+          "air"
+        ]
+      },
+      "Lost bag (green)": {
+        "chance": 25,
+        "free": [
+          "air"
+        ]
+      },
+      "Lost bag (blue)": {
+        "chance": 25,
+        "free": [
+          "air"
         ]
       }
     },
@@ -3742,21 +3834,7 @@
       "Ancient gorilla greegree",
       "Kruk monkey greegree"
     ],
-    "blockedWeapons": [
-      "Warped sceptre",
-      "Thammaron's sceptre",
-      "Thammaron's sceptre (u)",
-      "Accursed sceptre",
-      "Accursed sceptre (u)",
-      "Trident of the seas",
-      "Trident of the seas (e)",
-      "Trident of the swamp",
-      "Trident of the swamp (e)",
-      "Sanguinesti staff",
-      "Eye of ayak",
-      "Tumeken's shadow",
-      "Holy sanguinesti staff"
-    ],
+    "blockedWeapons": [],
     "specAttackWeapons": [
       {
         "name": "Emberlight",
@@ -4553,6 +4631,16 @@
         "name": "Dawnbringer",
         "delta": 0,
         "effects": []
+      },
+      {
+        "name": "Zorya's tome",
+        "delta": 0,
+        "effects": [
+          "CO",
+          "CD",
+          "HALF",
+          "F3a"
+        ]
       }
     ],
     "pkpRangedWeapons": {
@@ -4888,7 +4976,10 @@
       "reportWidgetChild": 33,
       "bankWidgetGroup": 12,
       "bankWidgetChild": 1
-    }
+    },
+    "baldItems": [
+      "Pink skirt"
+    ]
   },
   "profiles": {
     "SARADOMIN": {
@@ -5244,8 +5335,6 @@
           "Crystal legs (inactive)",
           "Dragonfire ward",
           "Hueycoatl Hide Body",
-          "Zorya's tome",
-          "Zorya's tome (uncharged)",
           "Bronze full helm",
           "Iron full helm",
           "Steel full helm",
@@ -5615,7 +5704,16 @@
           "Kandarin headgear 3": 15,
           "Kandarin headgear 4": 20,
           "Magic cape": 25,
-          "Magic cape(t)": 25
+          "Magic cape(t)": 25,
+          "Lunar helm": 5,
+          "Lunar torso": 5,
+          "Lunar legs": 5,
+          "Lunar gloves": 5,
+          "Lunar boots": 5,
+          "Lunar cape": 5,
+          "Lunar amulet": 5,
+          "Lunar ring": 10,
+          "Lunar staff": 5
         }
       },
       "scaling": {
@@ -6121,8 +6219,6 @@
           "Karil's leathertop 75",
           "Hueycoatl Hide Body",
           "Rondache",
-          "Zorya's tome",
-          "Zorya's tome (uncharged)",
           "Bronze full helm",
           "Iron full helm",
           "Steel full helm",
@@ -6341,7 +6437,8 @@
           "Dharok's greataxe 0",
           "Scythe of Vitur",
           "Bandos Godsword",
-          "Black scimitar"
+          "Black scimitar",
+          "Holy sanguinesti staff"
         ],
         "weaponExceptions": [
           "Oak blackjack(o)",
@@ -6502,7 +6599,16 @@
           "Kandarin headgear 3": 15,
           "Kandarin headgear 4": 20,
           "Magic cape": 25,
-          "Magic cape(t)": 25
+          "Magic cape(t)": 25,
+          "Lunar helm": 5,
+          "Lunar torso": 5,
+          "Lunar legs": 5,
+          "Lunar gloves": 5,
+          "Lunar boots": 5,
+          "Lunar cape": 5,
+          "Lunar amulet": 5,
+          "Lunar ring": 10,
+          "Lunar staff": 5
         }
       },
       "scaling": {
@@ -6979,8 +7085,6 @@
           "Karil's leathertop 75",
           "Hueycoatl Hide Body",
           "Rondache",
-          "Zorya's tome",
-          "Zorya's tome (uncharged)",
           "Crystal shield",
           "Crystal shield (inactive)",
           "Crystal shield full",
@@ -7008,13 +7112,13 @@
           "Steel full helm",
           "Mithril full helm",
           "Adamant full helm",
-          "Rune full helm"
+          "Rune full helm",
+          "Zorya's tome",
+          "Zorya's tome (uncharged)"
         ]
       },
       "weapons": {
         "blockedWeapons": [
-          "Thammaron's sceptre (a)",
-          "Thammaron's sceptre (au)",
           "Bronze shortsword",
           "Iron shortsword",
           "White shortsword",
@@ -7198,7 +7302,8 @@
           "Rune scimitar (guthix)",
           "Rune scimitar (saradomin)",
           "White scimitar",
-          "Ascension crossbows"
+          "Ascension crossbows",
+          "Holy sanguinesti staff"
         ],
         "weaponExceptions": [
           "Oak blackjack(o)",
@@ -7289,7 +7394,9 @@
           "Blade of saeldor (c)",
           "Brine sabre",
           "Black scimitar",
-          "Osmumten's fang (or)"
+          "Osmumten's fang (or)",
+          "Thammaron's sceptre (a)",
+          "Thammaron's sceptre (au)"
         ],
         "weaponExceptionDefaultPkp": 50,
         "pkpWeapons": {
@@ -7379,7 +7486,16 @@
           "Kandarin headgear 3": 15,
           "Kandarin headgear 4": 20,
           "Magic cape": 25,
-          "Magic cape(t)": 25
+          "Magic cape(t)": 25,
+          "Lunar helm": 5,
+          "Lunar torso": 5,
+          "Lunar legs": 5,
+          "Lunar gloves": 5,
+          "Lunar boots": 5,
+          "Lunar cape": 5,
+          "Lunar amulet": 5,
+          "Lunar ring": 10,
+          "Lunar staff": 5
         }
       },
       "scaling": {
@@ -7891,8 +8007,6 @@
           "Verac's plateskirt 50",
           "Verac's plateskirt 75",
           "Rondache",
-          "Zorya's tome",
-          "Zorya's tome (uncharged)",
           "Bronze full helm",
           "Iron full helm",
           "Steel full helm",
@@ -8132,7 +8246,8 @@
           "Verac's flail 100",
           "Verac's flail 25",
           "Verac's flail 50",
-          "Verac's flail 75"
+          "Verac's flail 75",
+          "Holy sanguinesti staff"
         ],
         "weaponExceptions": [
           "Thammaron's sceptre (a)",
@@ -8252,7 +8367,16 @@
           "Kandarin headgear 3": 15,
           "Kandarin headgear 4": 20,
           "Magic cape": 25,
-          "Magic cape(t)": 25
+          "Magic cape(t)": 25,
+          "Lunar helm": 5,
+          "Lunar torso": 5,
+          "Lunar legs": 5,
+          "Lunar gloves": 5,
+          "Lunar boots": 5,
+          "Lunar cape": 5,
+          "Lunar amulet": 5,
+          "Lunar ring": 10,
+          "Lunar staff": 5
         }
       },
       "scaling": {
@@ -8417,8 +8541,6 @@
           "Crystal helm (inactive)",
           "Crystal legs",
           "Crystal legs (inactive)",
-          "Zorya's tome",
-          "Zorya's tome (uncharged)",
           "Bronze full helm",
           "Iron full helm",
           "Steel full helm",
@@ -8429,7 +8551,9 @@
         ]
       },
       "weapons": {
-        "blockedWeapons": [],
+        "blockedWeapons": [
+          "Holy sanguinesti staff"
+        ],
         "weaponExceptions": [
           "Osmumten's fang (or)",
           "Dragon Dagger",
@@ -8497,7 +8621,16 @@
           "Kandarin headgear 3": 15,
           "Kandarin headgear 4": 20,
           "Magic cape": 25,
-          "Magic cape(t)": 25
+          "Magic cape(t)": 25,
+          "Lunar helm": 5,
+          "Lunar torso": 5,
+          "Lunar legs": 5,
+          "Lunar gloves": 5,
+          "Lunar boots": 5,
+          "Lunar cape": 5,
+          "Lunar amulet": 5,
+          "Lunar ring": 10,
+          "Lunar staff": 5
         }
       },
       "scaling": {
