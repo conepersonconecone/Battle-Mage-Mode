@@ -1,13 +1,13 @@
 # Battle-Mage Mode
 
-A self-imposed challenge mode for Old School RuneScape. Swear an oath to one of four gods (Saradomin, Zamorak, Guthix or Zaros) and play by the Battle-Mage rules; Magic runs off a new resource called **PKP**, and your progression is shaped in accordance with the god you selected.
+A self-imposed challenge mode for Old School RuneScape. Swear an oath to one of four gods (Saradomin, Zamorak, Guthix or Zaros). Magic runs off a new resource called **PKP**, and your progression is shaped in accordance with the god you selected.
 
 ## How it works
 
 - **PKP.** Combat spells cost PKP. Melee and ranged attacks earn it back. Some consumables, special attacks and shields add, drain, or interact with PKP in unique ways.
 - **Failure states.** Gaining PKP while the bar is full leaves you **Overloaded** (no melee, ranged or eating until you cast). Dropping below zero leaves you **Depleted** (no drinking until you regenerate). Attacking while Overloaded triggers **Critical Overload**, which forces you to exit combat. Only your Cowbell Amulet will be able to teleport you out.
-- **Equipment.** Armour and Weapons are Balanced on a per-faction basis to match both the Battle-Mage Archetype, as well as the god-faction the player has opted into. Each faction starts with a basic requirement of +1 Magic Attack for Weapons and -12 or Greater Magic Attack for Equipment. Weapons and Equipment exclusive or aligned to one faction are often banned from use in at least one other faction.
-- **Blocking.** Blocking a hit may restore or drain PKP depending on the shield or off-hand you have equipped. It never causes an overload or depletion. Right-click a shield and choose **Toggle PKP** to switch its block PKP off or back on.
+- **Equipment.** Armour and Weapons are Balanced on a per-faction basis to match both the Battle-Mage Archetype, as well as the god-faction the player has opted into. Each faction starts with a basic requirement of +1 Magic Attack for Weapons and -12 or Greater Magic Attack for Equipment.
+- **Blocking.** Blocking a hit may restore or drain PKP. It never causes an overload or depletion. Right-click a shield and choose **Toggle PKP** to switch its block PKP off or back on.
 
 ## Using it
 
@@ -17,12 +17,29 @@ A self-imposed challenge mode for Old School RuneScape. Swear an oath to one of 
 
 ## Party
 
-Create or join a RuneLite party from the Battle-Mage side panel. Teammates also playing Battle-Mage Mode see each other's god, PKP status (Overloaded, Depleted and so on) and party pictures, and can cast **Heal Other** or **Vengeance Other** on each other to help with PKP.
+Battle-Mage Mode has its own party system, built on RuneLite's party feature and run from the **Party** box in the Battle-Mage side panel.
+
+- **Create or join.** Create a party to get a passphrase, or paste a friend's passphrase to join theirs. Up to **7** Battle-Mages can be in one party.
+- **See your team.** Teammates see each other's god, party pictures and PKP status.
+- **Ready check and chat.** The leader can call a ready check. The pop-out party chat works easily.
+- **Voice chat.** Press **Voice chat** to copy the passphrase and open #how-to-voice on the Battle-Mage Discord. Type **/room** there and paste the passphrase to get a private voice room matched to your party. The leader can right-click the button to share their own voice link instead.
+- **Link groups.** A party leader can link up to **3** parties into one alliance. Linked parties see each other's visuals, but party lists, ready checks and god bonds stay within each party.
+
+### God bonds
+
+When two or more members of the same faction are within **20 tiles** of each other, their god grants the whole nearby party a bonus. Two members form a **Bond**; three or more form a **Pact**, which adds a second effect. Active bonds show as crests on the party list.
+
+| God | Bond (2 members) | Pact (3+ members) |
+| --- | --- | --- |
+| Saradomin | **Shield of Faith:** your first depletion is prevented (15 s cooldown). | **Sanctuary:** when a teammate depletes, everyone else gains a depletion-prevention charge. |
+| Guthix | **Equilibrium:** every 10 s, PKP drifts 5% toward the halfway mark. | **Equal Arms:** land magic, ranged and melee in a row, and your next 2 attacks don't change PKP (15 s cooldown). |
+| Zamorak | **Bloodlust:** each spell has a 25% chance to cost no PKP. | **Chain Fury:** when a teammate overloads, you lose 25 PKP without being able to deplete (10 s cooldown). |
+| Zaros | **Ancient Accord:** when the whole party casts within 4 s, PKP freezes for 4 s (12 s cooldown). | **Empty Lord's Will:** ranged attacks have a 25% chance to gain no PKP, and Ancient spells cost 25% less. |
 
 ## Privacy
 
-Outside a party, the plugin makes no network requests and stores no account details. In a party, it shares your god, PKP status, aura and (if you set one) party picture with your teammates through RuneLite's own party service. It saves only your chosen god, your appearance settings and party image, in RuneLite's normal plugin configuration. It does not send any game input. It only reads client state, removes menu options that break the rules, and draws overlays.
+The plugin makes no network requests of its own. It saves only your chosen god, your appearance settings and your party image, in RuneLite's normal plugin configuration. In a party, it shares your god, PKP status, party picture and group link with your teammates through RuneLite's own party service, and nothing else.
 
 ## Rules data
 
-Every rule, PKP amount and item list lives in `src/main/resources/battlemage-codex.json`.
+All costs, item lists and faction rules live in the plugin's rules data, so they can be balanced without touching the code. The full per-faction equipment lists are in the rulebook.
