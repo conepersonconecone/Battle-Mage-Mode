@@ -28,6 +28,9 @@ h2:first-of-type{border-top:0;padding-top:0}
 h3{font-size:14.5px;margin:22px 0 8px;color:var(--accent)}
 p{margin:8px 0;max-width:76ch}
 p.lede{color:var(--dim)}
+table.bonds{width:100%;border-collapse:collapse;margin:.6em 0 1.2em;font-size:.95em}
+table.bonds th,table.bonds td{border:1px solid var(--line,rgba(127,127,127,.35));padding:.45em .6em;text-align:left;vertical-align:top}
+table.bonds th{color:var(--dim)}
 a{color:var(--accent)}
 code{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);
   border-radius:4px;padding:1px 5px;white-space:nowrap}
@@ -194,7 +197,7 @@ ul.fxlist li{break-inside:avoid;padding:2px 0}
 <h3>FAILURE STATES</h3>
 <p><b>Depletion</b> — caused when you deplete too far below zero. Anything you would drink becomes locked while depleted. It clears by regenerating back to full, or with a Clear Depletion item.</p>
 <p><b>Overload</b> — a restoring attack landed while the bar was already at its maximum, or the gain was more than twice what you were missing. While Overloaded, you cannot attack with Melee/Range or Eat. Cast a spell to exit Overload.</p>
-<p><b>Critical Overload -&nbsp;&nbsp;</b>A restoring attack <i>while already Overloaded</i> fires <b>Critical Overload</b>, which essentially forces you to exit combat. The only one-click teleport <b>NOT </b>disable during <b>Critical Overload</b> is the <b>Cowbell Amulet.</b></p>
+<p><b>Critical Overload</b> — a restoring attack <i>while already Overloaded</i> fires <b>Critical Overload</b>, which forces you to exit combat. The only one-click teleport <b>not</b> disabled during <b>Critical Overload</b> is the <b>Cowbell Amulet</b>.</p>
 
 <h3>BLOCKING</h3>
 <p>Blocking a hit may restore or drain PKP depending on the shield or off-hand equipped. Blocking a hit never causes overload, or depletion.</p>
@@ -209,7 +212,7 @@ ul.fxlist li{break-inside:avoid;padding:2px 0}
 <p>Combat spells cost 50 PKP and Status Spells cost 25 PKP.</p>
 <p>The elemental spells get cheaper at certain magic level thresholds.</p>
 <p>Some equipment makes certain spells cheaper while worn.</p>
-<p>Autocasting and powered staff attacks are not permitted.</p>
+<p><b>Autocasting</b> is not permitted, with one exception: every version of <b>Thammaron's sceptre</b> and the <b>Accursed sceptre</b> may autocast, at 50 PKP per attack. While any other weapon is set to autocast, your items and attack options are locked until you turn autocasting off in the combat tab.</p>
 
 <h3>SPECIAL PKP EFFECTS</h3>
 <p>Some equipment adds a <b>PKP buffer</b> while worn: extra room before Overload or Depletion.</p>
@@ -223,12 +226,27 @@ ul.fxlist li{break-inside:avoid;padding:2px 0}
 <p class="lede">Inside Kolodion's arena, every faction may cast <b>Saradomin Strike</b>, <b>Claws of Guthix</b> and <b>Flames of Zamorak</b> and wield the <b>Saradomin</b>, <b>Guthix</b> and <b>Zamorak staff</b>. While <b>Mage Arena II</b> is in progress and the <b>enchanted symbol</b> is in your inventory, the same spells and staves are allowed anywhere in the Wilderness.</p>
 
 <h2 id="party">Party</h2>
-<p class="lede">Create or join a RuneLite party from the Battle-Mage side panel. Teammates also playing Battle-Mage Mode see each other's god, PKP status (Overloaded, Depleted and so on) and party pictures, and can cast <b>Heal Other</b> or <b>Vengeance Other</b> on each other to help with PKP.</p>
+<p class="lede">Create or join a party from the <b>Party</b> box in the Battle-Mage side panel; you don't need to be logged in. Teammates also playing Battle-Mage Mode see each other's god, PKP status (Overloaded, Depleted and so on), status effects and party pictures, and can cast <b>Heal Other</b> or <b>Vengeance Other</b> on each other to help with PKP.</p>
+<p><b>Party size</b> — up to 7 Battle-Mages per party. The creator leads; if they leave, the longest-standing member takes over.</p>
+<p><b>Linked groups</b> — a leader can link up to 3 parties into an alliance. Linked parties share visuals only; party lists, ready checks and god bonds stay within each party.</p>
+<p><b>Voice chat</b> — the Voice chat button copies your passphrase and opens #how-to-voice on the Battle-Mage Discord, where <code>/room</code> plus the passphrase gives your party a private voice room.</p>
+
+<h3>GOD BONDS</h3>
+<p>Members of the same faction within <b>20 tiles</b> of each other empower the whole nearby party. Two members form a <b>Bond</b>; three or more form a <b>Pact</b>, which keeps the Bond and adds a second effect. Cooldowns are tracked per player.</p>
+<table class="bonds">
+<thead><tr><th>God</th><th>Bond (2)</th><th>Pact (3+)</th></tr></thead>
+<tbody>
+<tr><td>Saradomin</td><td><b>Shield of Faith</b> — your first depletion is prevented. 15 s cooldown.</td><td><b>Sanctuary</b> — when a teammate depletes, every other nearby member gains a depletion-prevention charge.</td></tr>
+<tr><td>Guthix</td><td><b>Equilibrium</b> — every 10 s, PKP drifts 5% toward 50%.</td><td><b>Equal Arms</b> — land magic, ranged and melee attacks in a row and your next 2 attacks don't change PKP. 15 s cooldown.</td></tr>
+<tr><td>Zamorak</td><td><b>Bloodlust</b> — each spell has a 25% chance to cost no PKP.</td><td><b>Chain Fury</b> — when a teammate overloads, you lose 25 PKP; this can't deplete you. 10 s cooldown.</td></tr>
+<tr><td>Zaros</td><td><b>Ancient Accord</b> — if every nearby member casts within 4 s, PKP freezes for 4 s. 12 s cooldown.</td><td><b>Empty Lord's Will</b> — ranged attacks have a 25% chance to gain no PKP; Ancient spells cost 25% less.</td></tr>
+</tbody>
+</table>
 
 <h2 id="equip">Equipment Ideology</h2>
 
 <ol class="chain">
-  <li>Armour and Weapons are Balanced on a per-faction basis to match both the Battle-Mage Archetype, as well as the god-faction the player has opted into. Each faction starts with a basic rule of +1 Magic Attack for Weapons and -12 or greater Magic Attack for Equipment. Weapons and Equipment exclusive to one faction are often banned from use in other factions.</li>
+  <li>Armour and Weapons are Balanced on a per-faction basis to match both the Battle-Mage Archetype, as well as the god-faction the player has opted into. Each faction starts with a basic rule of +1 Magic Attack for Weapons and -12 or greater Magic Attack for Equipment.</li>
 </ol>
 
 <!-- FX:START faction exceptions, generated from the codex -->
