@@ -1994,7 +1994,8 @@ public class BattleMagePlugin extends Plugin
 	 */
 	private boolean cannonWindowClosed()
 	{
-		return rules.enforceCannonLevel() && rangedLevel() >= rules.cannonMaxRangedLevel();
+		return rules.enforceCannonLevel() && rules.cannonWindowFor(oath.isSworn() ? oath.getFaction() : null)
+			&& rangedLevel() >= rules.cannonMaxRangedLevel();
 	}
 
 	private int rangedLevel()
@@ -2867,7 +2868,8 @@ public class BattleMagePlugin extends Plugin
 		int before = lastRangedXp;
 		lastRangedXp = xp;
 		// the first reading after login only sets the baseline
-		if (before < 0 || !oath.isSworn() || !rules.enforceCannonLevel() || level >= rules.cannonMaxRangedLevel())
+		if (before < 0 || !oath.isSworn() || !rules.enforceCannonLevel()
+			|| !rules.cannonWindowFor(oath.getFaction()) || level >= rules.cannonMaxRangedLevel())
 		{
 			return;
 		}

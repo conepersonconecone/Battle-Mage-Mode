@@ -315,6 +315,17 @@ public class Rules
 		return isActive() && cannon().enforceCannonLevel;
 	}
 
+	/** Does this god's follower have the cannon window? Null (Faction-less) never does when gods are listed. */
+	public boolean cannonWindowFor(Faction f)
+	{
+		final java.util.List<String> gods = cannon().factions;
+		if (gods == null || gods.isEmpty())
+		{
+			return f != null;
+		}
+		return f != null && gods.stream().anyMatch(g -> g.equalsIgnoreCase(f.getDisplayName()));
+	}
+
 	/** The first Ranged level at which a cannon may no longer be placed. */
 	public int cannonMaxRangedLevel()
 	{

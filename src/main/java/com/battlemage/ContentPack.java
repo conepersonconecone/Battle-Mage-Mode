@@ -553,7 +553,13 @@ public class ContentPack
 		 * The first Ranged level at which the cannon is no longer yours to place. Strictly a ceiling:
 		 * 45 means 44 may set one up and 45 may not.
 		 */
-		public int maxRangedLevel = 55;
+		public int maxRangedLevel = 70;
+
+		/**
+		 * The gods whose sworn followers have the window, by name. Everyone else (and the Faction-less)
+		 * may place a cannon at any level. Empty means every god has it.
+		 */
+		public List<String> factions = new ArrayList<>();
 
 		/**
 		 * The menu options that place a cannon. Matched case-insensitively against the whole option.
