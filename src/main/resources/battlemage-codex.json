@@ -4962,7 +4962,10 @@
     },
     "cannon": {
       "enforceCannonLevel": true,
-      "maxRangedLevel": 55,
+      "maxRangedLevel": 70,
+      "factions": [
+        "Zaros"
+      ],
       "setupActions": [
         "Set-up"
       ],
