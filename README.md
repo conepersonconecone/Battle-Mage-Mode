@@ -19,22 +19,22 @@ A self-imposed challenge mode for Old School RuneScape. Swear an oath to one of 
 
 Battle-Mage Mode has its own party system, built on RuneLite's party feature and run from the **Party** box in the Battle-Mage side panel.
 
-- **Create or join.** Create a party to get a passphrase, or paste a friend's passphrase to join theirs. Up to **7** Battle-Mages can be in one party.
+- **Create or join.** Create a party to get a passphrase, or paste a friend's passphrase to join theirs. Up to **5** Battle-Mages can be in one party.
 - **See your team.** Teammates see each other's god, party pictures and PKP status.
 - **Ready check and chat.** The leader can call a ready check. The pop-out party chat works easily.
 - **Voice chat.** Press **Voice chat** to copy the passphrase and open #how-to-voice on the Battle-Mage Discord. Type **/room** there and paste the passphrase to get a private voice room matched to your party. The leader can right-click the button to share their own voice link instead.
-- **Link groups.** A party leader can link up to **3** parties into one alliance. Linked parties see each other's visuals, but party lists, ready checks and god bonds stay within each party.
+- **Link groups.** A party leader can link up to **3** parties into one alliance, for up to 15 Battle-Mages. Linked parties see each other's visuals, but party lists, ready checks and god bonds stay within each party.
 
 ### God bonds
 
-When two or more members of the same faction are within **20 tiles** of each other, their god grants the whole nearby party a bonus. Two members form a **Bond**; three or more form a **Pact**, which adds a second effect. Active bonds show as crests on the party list.
+One member forms a **Pact**; two or more form a **Bond**, which adds a second effect. **Saradomin** gives both the Pact and the Bond from a single follower. Playing alone, outside a party, you still get your own god's Pact. Active bonds show as crests in the Party box, and with the X-Ray aura each one flashes its own effect on your ring when it fires.
 
-| God | Bond (2 members) | Pact (3+ members) |
+| God | Pact (1 member) | Bond (2+ members) |
 | --- | --- | --- |
-| Saradomin | **Shield of Faith:** your first depletion is prevented (15 s cooldown). | **Sanctuary:** when a teammate depletes, everyone else gains a depletion-prevention charge. |
-| Guthix | **Equilibrium:** every 10 s, PKP drifts 5% toward the halfway mark. | **Equal Arms:** land magic, ranged and melee in a row, and your next 2 attacks don't change PKP (15 s cooldown). |
-| Zamorak | **Bloodlust:** each spell has a 25% chance to cost no PKP. | **Chain Fury:** when a teammate overloads, you lose 25 PKP without being able to deplete (10 s cooldown). |
-| Zaros | **Ancient Accord:** when the whole party casts within 4 s, PKP freezes for 4 s (12 s cooldown). | **Empty Lord's Will:** ranged attacks have a 25% chance to gain no PKP, and Ancient spells cost 25% less. |
+| Saradomin ✦ *Pact and Bond from just 1 in Party* | **Shield of Faith:** your first depletion is prevented (12 s cooldown). | **Sanctuary:** when a teammate depletes, everyone else's next spell can't deplete them. |
+| Guthix | **Equilibrium:** every 6 s, PKP drifts 15% toward the halfway mark, 25% with 2 Guthix followers, or 33% with 3. Teammates not sworn to Guthix only share it within 7 tiles of a Guthix follower, and must be within 7 tiles of each one that counts. | **Equal Arms:** land magic, ranged and melee in a row, and your next 2 attacks don't change PKP (12 s cooldown). |
+| Zamorak | **Bloodlust:** an overload has a 25% chance not to happen, and overload and depletion prevention have a 33% chance not to use a charge. | **Chain Fury:** when a teammate overloads, everyone else loses 33 PKP without being able to deplete (12 s cooldown). Teammates not sworn to Zamorak are only affected if within 6 tiles of them. |
+| Zaros | **Ancient Accord:** cast 3 times in a row (no melee or ranged between) and your PKP freezes for 4 s (12 s cooldown). | **Empty Lord's Will:** ranged attacks have a 25% chance to gain no PKP, and Ancient spells cost 25% less. |
 
 ## Privacy
 
