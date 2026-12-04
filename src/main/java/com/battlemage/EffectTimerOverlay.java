@@ -92,6 +92,7 @@ class EffectTimerOverlay extends Overlay
 			{
 				cell.translate(x, 0);
 				drawBadge(cell, e, size, pulse);
+				drawChargeSaved(cell, e, size);
 			}
 			finally
 			{
@@ -101,6 +102,29 @@ class EffectTimerOverlay extends Overlay
 		}
 
 		return new Dimension(fx.size() * size + (fx.size() - 1) * gap, size);
+	}
+
+	/** "CHARGE SAVED" floating up above a prevention sticker just after a charge was kept. */
+	private void drawChargeSaved(Graphics2D g, BattleMagePlugin.ActiveEffect e, int size)
+	{
+		final long at = plugin.chargeSavedAt(e.kind);
+		final long age = System.currentTimeMillis() - at;
+		if (at <= 0 || age > BattleMagePlugin.CHARGE_SAVED_MS)
+		{
+			return;
+		}
+		final double t = age / (double) BattleMagePlugin.CHARGE_SAVED_MS;
+		final int alpha = clamp((int) Math.round(255 * (1 - t * t)));
+		g.setFont(net.runelite.client.ui.FontManager.getRunescapeSmallFont());
+		final String text = "CHARGE SAVED";
+		final java.awt.FontMetrics fm = g.getFontMetrics();
+		final int tx = (size - fm.stringWidth(text)) / 2;
+		final int ty = -4 - (int) Math.round(10 * t);
+		g.setColor(new Color(0, 0, 0, alpha));
+		g.drawString(text, tx + 1, ty + 1);
+		final Color c = e.color;
+		g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha));
+		g.drawString(text, tx, ty);
 	}
 
 	/** Draws one square badge into the region (0,0)-(size,size) of the supplied graphics. */

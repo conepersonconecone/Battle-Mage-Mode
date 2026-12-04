@@ -12,6 +12,11 @@ public class BattleMagePartyBlessing extends PartyMemberMessage
 {
 	static final int HEAL = 1;
 	static final int VENGEANCE = 2;
+	/**
+	 * A follower of Saradomin drank a Snowy knight mix (sent to the whole party, target 0): anyone it
+	 * also healed has their overload and depletion cleared.
+	 */
+	static final int MIX = 3;
 
 	/** Which spell. */
 	int k;

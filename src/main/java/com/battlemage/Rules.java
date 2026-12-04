@@ -321,7 +321,8 @@ public class Rules
 		final java.util.List<String> gods = cannon().factions;
 		if (gods == null || gods.isEmpty())
 		{
-			return f != null;
+			// no list: everyone has the window, the Faction-less included
+			return true;
 		}
 		return f != null && gods.stream().anyMatch(g -> g.equalsIgnoreCase(f.getDisplayName()));
 	}
@@ -330,6 +331,23 @@ public class Rules
 	public int cannonMaxRangedLevel()
 	{
 		return cannon().maxRangedLevel;
+	}
+
+	/** The cannon ceiling for this god's followers (their own, if the rules give one), else the usual. */
+	public int cannonMaxRangedLevel(Faction f)
+	{
+		final java.util.Map<String, Integer> per = cannon().factionMaxRangedLevel;
+		if (f != null && per != null)
+		{
+			for (java.util.Map.Entry<String, Integer> e : per.entrySet())
+			{
+				if (e.getValue() != null && e.getKey().equalsIgnoreCase(f.getDisplayName()))
+				{
+					return e.getValue();
+				}
+			}
+		}
+		return cannonMaxRangedLevel();
 	}
 
 	/** The menu options that place a cannon, as a comma-separated list. */

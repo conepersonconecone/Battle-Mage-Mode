@@ -207,6 +207,12 @@ class PartySync
 	}
 
 	/** Called whenever the party or what's known about it changes. */
+	/** Asks the party box to redraw (the god bonds changed). Any thread. */
+	void notifyChange()
+	{
+		onChange.run();
+	}
+
 	void setOnChange(Runnable r)
 	{
 		onChange = r == null ? () -> { } : r;
@@ -280,7 +286,7 @@ class PartySync
 	}
 
 	/** Battle Mage parties (each group) hold this many players at most. */
-	static final int MAX_PARTY = 7;
+	static final int MAX_PARTY = 5;
 	/** Linked groups (an alliance) in one party at most. */
 	static final int MAX_GROUPS = 3;
 
@@ -449,7 +455,7 @@ class PartySync
 			final BattleMagePartyUpdate u = received.get(m.getMemberId());
 			if (u != null && !sameGroup(m.getMemberId()))
 			{
-				continue;   // a linked group has its own 7
+				continue;   // a linked group has its own MAX_PARTY
 			}
 			if (u == null || u.c || u.j <= 0 || u.j < joinedMs
 				|| (u.j == joinedMs && m.getMemberId() < me.getMemberId()))

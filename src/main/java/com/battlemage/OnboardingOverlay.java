@@ -145,8 +145,88 @@ public class OnboardingOverlay extends Overlay
 		} : onComplete;
 	}
 
+	/** The faction hover wraps its lines at about this many characters, so it stays on screen. */
+	private static final int TIP_WRAP = 46;
+
+	/**
+	 * Wraps a RuneLite tooltip ({@code </br>} lines, {@code <col=...>} colours) at word boundaries so no
+	 * line runs past {@code width} visible characters. A colour open at a break is closed and reopened
+	 * on the next line.
+	 */
+	static String wrapTip(String tip, int width)
+	{
+		final StringBuilder out = new StringBuilder();
+		final String[] lines = tip.split("</br>", -1);
+		for (int li = 0; li < lines.length; li++)
+		{
+			if (li > 0)
+			{
+				out.append("</br>");
+			}
+			String colour = null;
+			int used = 0;
+			// split into tags and words, keeping the spaces with the words
+			final java.util.regex.Matcher m = java.util.regex.Pattern.compile("<[^>]*>|[^<\\s]+|\\s+").matcher(lines[li]);
+			boolean pendingSpace = false;
+			while (m.find())
+			{
+				final String t = m.group();
+				if (t.startsWith("<"))
+				{
+					if (t.startsWith("<col="))
+					{
+						colour = t;
+					}
+					else if (t.equals("</col>"))
+					{
+						colour = null;
+					}
+					out.append(t);
+				}
+				else if (t.trim().isEmpty())
+				{
+					pendingSpace = used > 0;
+				}
+				else
+				{
+					final int need = t.length() + (pendingSpace ? 1 : 0);
+					if (used > 0 && used + need > width)
+					{
+						if (colour != null)
+						{
+							out.append("</col>");
+						}
+						out.append("</br>");
+						if (colour != null)
+						{
+							out.append(colour);
+						}
+						used = 0;
+					}
+					else if (pendingSpace)
+					{
+						out.append(' ');
+						used++;
+					}
+					out.append(t);
+					used += t.length();
+					pendingSpace = false;
+				}
+			}
+		}
+		return out.toString();
+	}
+
 	/** Set by {@link #openLockedTo}: the only god the next opening allows. */
 	private Faction forcedLock;
+	/** Hovering a god shows what it brings (its bonds and passive): only when opened at the Wise Old Man. */
+	private boolean hoverTips;
+
+	/** Whether the next opening shows each god's effects on hover (the Wise Old Man's, not the side panel's). */
+	void setHoverTips(boolean on)
+	{
+		hoverTips = on;
+	}
 
 	/** Shows the oath flow with only {@code god} choosable: the rest are greyed and marked LOCKED. */
 	public void openLockedTo(Faction god)
@@ -279,16 +359,22 @@ public class OnboardingOverlay extends Overlay
 		if (screen == Screen.GODS)
 		{
 			renderGods(g, view);
-			// hover a god: what they bring a group (their Bond and Pact)
+			// hover a god: what they bring a group (their Bond and Pact) - at the Wise Old Man only
 			final net.runelite.api.Point mouse = client.getMouseCanvasPosition();
-			if (mouse != null)
+			if (mouse != null && hoverTips)
 			{
 				for (Map.Entry<Faction, Rectangle> e : factionHits.entrySet())
 				{
-					final String tip = GodBonds.choiceTooltip(e.getKey());
+					String tip = GodBonds.choiceTooltip(e.getKey());
+					// the Dwarf Multicannon window, for a god whose followers have one (Zaros)
+					if (tip != null && rules.enforceCannonLevel() && rules.cannonWindowFor(e.getKey()))
+					{
+						tip += "</br><col=ff9f40>Dwarf Multicannon: can only be set up while your Ranged is under "
+							+ rules.cannonMaxRangedLevel(e.getKey()) + ".</col>";
+					}
 					if (tip != null && e.getValue().contains(mouse.getX(), mouse.getY()))
 					{
-						tooltipManager.add(new net.runelite.client.ui.overlay.tooltip.Tooltip(tip));
+						tooltipManager.add(new net.runelite.client.ui.overlay.tooltip.Tooltip(wrapTip(tip, TIP_WRAP)));
 						break;
 					}
 				}

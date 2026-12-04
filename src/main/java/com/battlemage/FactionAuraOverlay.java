@@ -90,9 +90,15 @@ class FactionAuraOverlay extends Overlay
 		long now = System.currentTimeMillis();
 		Player me = client.getLocalPlayer();
 		Faction faction = oath.getFaction();
+		final java.util.Set<Player> clashing = clashing(me, faction);
 		if (me != null && faction != null && look.shownAura() == AuraMode.XRAY)
 		{
-			drawAura(g, me, faction, plane, now, true);
+			auraFaded(g, () -> drawAura(g, me, faction, plane, now, true, clashing.contains(me)));
+			// your god bonds' procs flash on the ring as they fire
+			for (BondFx.Fired f : plugin.bondFxPlaying())
+			{
+				drawBondFx(g, me, plane, now, f, faction.getPrimary());
+			}
 		}
 		if (me != null && faction != null && look.effectParticles() && look.shownAura() == AuraMode.XRAY)
 		{
@@ -121,7 +127,7 @@ class FactionAuraOverlay extends Overlay
 			PartySync.Mate m = mates.get(Text.standardize(p.getName()));
 			if (m != null && m.aura == AuraMode.XRAY && m.faction != null)
 			{
-				drawAura(g, p, m.faction, plane, now, false);
+				auraFaded(g, () -> drawAura(g, p, m.faction, plane, now, false, clashing.contains(p)));
 				// their positive effects' particles, when you and they both use the in-game style and X-Ray
 				if (mineToo && m.has(BattleMagePartyUpdate.IN_GAME))
 				{
@@ -132,8 +138,386 @@ class FactionAuraOverlay extends Overlay
 		return null;
 	}
 
+	/**
+	 * Saradominists and Zamorakians in your group standing within {@link GodBonds#ZAMORAK_BLOCK} tiles
+	 * of each other (you included): their rings warp between red and blue to show they're pulling at
+	 * each other (a Zamorakian that close holds back Saradomin's Pact).
+	 */
+	private java.util.Set<Player> clashing(Player me, Faction mine)
+	{
+		final java.util.Set<Player> out = new java.util.HashSet<>();
+		if (me == null || !party.inParty())
+		{
+			return out;
+		}
+		final java.util.Map<String, Faction> group = new java.util.HashMap<>();
+		for (PartySync.Mate m : party.mates())
+		{
+			if (m.name != null && (m.faction == Faction.SARADOMIN || m.faction == Faction.ZAMORAK))
+			{
+				group.put(Text.standardize(m.name), m.faction);
+			}
+		}
+		final java.util.List<Player> sara = new java.util.ArrayList<>();
+		final java.util.List<Player> zam = new java.util.ArrayList<>();
+		if (mine == Faction.SARADOMIN)
+		{
+			sara.add(me);
+		}
+		else if (mine == Faction.ZAMORAK)
+		{
+			zam.add(me);
+		}
+		if (!group.isEmpty())
+		{
+			for (Player p : client.getPlayers())
+			{
+				if (p == null || p == me || p.getName() == null)
+				{
+					continue;
+				}
+				final Faction f = group.get(Text.standardize(p.getName()));
+				if (f == Faction.SARADOMIN)
+				{
+					sara.add(p);
+				}
+				else if (f == Faction.ZAMORAK)
+				{
+					zam.add(p);
+				}
+			}
+		}
+		for (Player s : sara)
+		{
+			for (Player z : zam)
+			{
+				if (s.getWorldLocation() != null && z.getWorldLocation() != null
+					&& s.getWorldLocation().getPlane() == z.getWorldLocation().getPlane()
+					&& s.getWorldLocation().distanceTo2D(z.getWorldLocation()) <= GodBonds.ZAMORAK_BLOCK)
+				{
+					out.add(s);
+					out.add(z);
+				}
+			}
+		}
+		return out;
+	}
+
+	/** One bond proc's effect around a player's ring: each has its own shape, all fade out over its life. */
+	/** Proc effects: strokes and particles drawn at this fraction of their size, so they sit lighter. */
+	private static final float FX_THIN = 0.75f;
+	/** Proc effects: drawn at this opacity overall. */
+	private static final float FX_OPACITY = 0.7f;
+
+	private void drawBondFx(Graphics2D g, Player who, int plane, long now, BondFx.Fired f, Color godColour)
+	{
+		final LocalPoint at = who.getLocalLocation();
+		if (at == null)
+		{
+			return;
+		}
+		final double t = Math.min(1.0, Math.max(0.0, (now - f.atMs) / (double) BondFx.LIFE_MS));
+		final int a = (int) (235 * (1 - t) * (1 - t) + 20 * (1 - t));
+		final Color c = f.fx.colour != null ? f.fx.colour : godColour;
+		final Object oldAa = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		final java.awt.Composite oldComp = g.getComposite();
+		g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, FX_OPACITY));
+		switch (f.fx)
+		{
+			case SHIELD_OF_FAITH:
+			{
+				// a golden ward flares outward, with four glints like a cross
+				final int r = (int) (RADIUS * (1.0 + 0.55 * t));
+				strokeRing(g, at, plane, r, 0, c, a, 5f);
+				strokeRing(g, at, plane, r, 0, Color.WHITE, a / 2, 1.6f);
+				for (int k = 0; k < 4; k++)
+				{
+					final double ang = Math.PI / 4 + k * Math.PI / 2;
+					line(g, at, plane, ang, r * 0.85, r * 1.25, 0, Color.WHITE, a, 2.4f);
+				}
+				break;
+			}
+			case SANCTUARY:
+			{
+				// two soft rings rise up around you
+				strokeRing(g, at, plane, (int) (RADIUS * 0.9), (int) (90 * t), c, a, 3f);
+				strokeRing(g, at, plane, (int) (RADIUS * 0.75), (int) (170 * t), c, a * 2 / 3, 2f);
+				break;
+			}
+			case EQUILIBRIUM:
+			{
+				// a ring closes in from outside to the middle of the band: drawn back to balance
+				final int r = (int) (RADIUS * (1.6 - 0.8 * t));
+				strokeRing(g, at, plane, r, 0, c, a, 3.5f);
+				strokeRing(g, at, plane, (int) (RADIUS * 0.81), 0, c, a / 3, 1.5f);
+				break;
+			}
+			case EQUAL_ARMS:
+			{
+				// three arcs - melee red, ranged green, magic blue - spin in and lock into a ring
+				final Color[] arms = {new Color(220, 60, 50), new Color(80, 200, 80), new Color(80, 130, 255)};
+				final int r = (int) (RADIUS * (1.45 - 0.45 * t));
+				final double spin = (1 - t) * Math.PI * 2;
+				g.setStroke(new BasicStroke(4f * FX_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				for (int k = 0; k < 3; k++)
+				{
+					final Polygon p = arc(at, plane, r, spin + k * 2 * Math.PI / 3, 2 * Math.PI / 3 * (0.55 + 0.45 * t), 16, 0);
+					if (p != null)
+					{
+						g.setColor(alpha(arms[k], a));
+						g.drawPolyline(p.xpoints, p.ypoints, p.npoints);
+					}
+				}
+				break;
+			}
+			case BLOODLUST:
+			{
+				// red shards burst outward
+				for (int k = 0; k < 10; k++)
+				{
+					final double ang = k * 2 * Math.PI / 10 + 0.3;
+					final double r0 = RADIUS * (0.9 + 0.7 * t);
+					line(g, at, plane, ang, r0, r0 + RADIUS * 0.28, 0, c, a, 3f);
+				}
+				break;
+			}
+			case CHAIN_FURY:
+			{
+				// a jagged, flickering ring of fire
+				final long step = now / 70;
+				final Polygon p = new Polygon();
+				final int n = 24;
+				for (int i = 0; i <= n; i++)
+				{
+					final double ang = 2 * Math.PI * i / n;
+					final double r = RADIUS * (1.05 + 0.25 * t) * (i % 2 == 0 ? 1.12 : 0.9 + 0.08 * jitter(i, step));
+					final Point sp = Perspective.localToCanvas(client,
+						at.plus((int) Math.round(Math.cos(ang) * r), (int) Math.round(Math.sin(ang) * r)), plane, 0);
+					if (sp == null)
+					{
+						g.setComposite(oldComp);
+						g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAa);
+						return;
+					}
+					p.addPoint(sp.getX(), sp.getY());
+				}
+				g.setStroke(new BasicStroke(3f * FX_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				g.setColor(alpha(c, a));
+				g.drawPolyline(p.xpoints, p.ypoints, p.npoints);
+				g.setStroke(new BasicStroke(1.2f * FX_THIN));
+				g.setColor(alpha(new Color(255, 230, 120), a));
+				g.drawPolyline(p.xpoints, p.ypoints, p.npoints);
+				break;
+			}
+			case ANCIENT_ACCORD:
+			{
+				// a still hexagon of ice-purple holds around you: time stands still
+				final Polygon hex = arc(at, plane, (int) (RADIUS * 1.18), Math.PI / 6, 2 * Math.PI, 6, 0);
+				if (hex != null)
+				{
+					g.setStroke(new BasicStroke(3.2f * FX_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+					g.setColor(alpha(c, a));
+					g.drawPolygon(hex);
+					g.setColor(alpha(c, a / 5));
+					g.fillPolygon(hex);
+				}
+				strokeRing(g, at, plane, (int) (RADIUS * 0.62), 0, Color.WHITE, a / 2, 1.4f);
+				break;
+			}
+			case EMPTY_LORDS_WILL:
+			{
+				// the energy is pulled away into nothing: a dark ring sinks to the centre
+				final int r = (int) (RADIUS * (1.0 - 0.75 * t));
+				strokeRing(g, at, plane, Math.max(4, r), 0, c, a, 4f);
+				strokeRing(g, at, plane, Math.max(2, r / 2), 0, Color.BLACK, a / 2, 2f);
+				break;
+			}
+			case AVERTED:
+			{
+				// motes circle the ring, then fly outward
+				final int n = 10;
+				final double out = t < 0.6 ? 0 : (t - 0.6) / 0.4;
+				for (int k = 0; k < n; k++)
+				{
+					final double ang = k * 2 * Math.PI / n + t * 7;
+					final double r = RADIUS * (1.0 + 0.8 * out);
+					mote(g, at, plane, ang, r, (int) (out * 120), 5, c, (int) (235 * (1 - out * 0.9)));
+				}
+				break;
+			}
+			case CHARGE_SAVED:
+			{
+				// a shield arc above you cracks into falling shards
+				final int head = 300;
+				if (t < 0.25)
+				{
+					for (int k = 0; k < 6; k++)
+					{
+						final double ang = Math.PI + 0.3 + k * 0.45;
+						mote(g, at, plane, ang, RADIUS * 0.7, head, 3, c, (int) (235 * (1 - t * 3)));
+					}
+				}
+				final double tt = Math.max(0, t - 0.15) / 0.85;
+				for (int k = 0; k < 9; k++)
+				{
+					final double ang = jitter(k, 7) * Math.PI;
+					final double r = RADIUS * (0.5 + 0.9 * tt * (0.8 + 0.2 * jitter(k, 8)));
+					final int z = (int) (head * (1 - tt * tt) + 40 * tt);
+					shard(g, at, plane, ang, r, z, tt * 6 + k, c, (int) (235 * (1 - tt)));
+				}
+				break;
+			}
+			case EFFECT_GAINED:
+			{
+				// embers drift up from the ring
+				for (int k = 0; k < 12; k++)
+				{
+					final double ang = jitter(k, 3) * Math.PI + Math.sin(t * 6 + k) * 0.08;
+					final double r = RADIUS * (0.8 + 0.2 * jitter(k, 4));
+					final int z = (int) (t * 260 * (0.9 + 0.3 * jitter(k, 5)));
+					final int fade = t < 0.15 ? (int) (235 * t / 0.15) : (int) (235 * (1 - t));
+					mote(g, at, plane, ang, r, z, 4 + (int) Math.round(jitter(k, 6)), c, fade);
+				}
+				break;
+			}
+			case SPEC_EFFECT:
+			{
+				// a burst of sparks that arc out and fall
+				for (int k = 0; k < 14; k++)
+				{
+					final double ang = jitter(k, 1) * Math.PI;
+					final double r = RADIUS * (0.3 + (1.2 + 0.3 * jitter(k, 2)) * t);
+					final int z = (int) (140 + 260 * t - 420 * t * t);
+					mote(g, at, plane, ang, r, Math.max(0, z), (int) (5 * (1 - t)) + 2, c, (int) (240 * (1 - t)));
+				}
+				break;
+			}
+			default:
+				break;
+		}
+		g.setComposite(oldComp);
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAa);
+	}
+
+	/** One round particle at an angle and distance from the centre, {@code z} above the ground. */
+	private void mote(Graphics2D g, LocalPoint at, int plane, double angle, double r, int z, int size, Color c, int a)
+	{
+		final Point p = Perspective.localToCanvas(client,
+			at.plus((int) Math.round(Math.cos(angle) * r), (int) Math.round(Math.sin(angle) * r)), plane, z);
+		if (p == null || a <= 0)
+		{
+			return;
+		}
+		g.setColor(alpha(c, Math.min(255, a)));
+		final int d = Math.max(2, (int) Math.round(size * FX_THIN));
+		g.fillOval(p.getX() - d / 2, p.getY() - d / 2, d, d);
+	}
+
+	/** One small tumbling shard (a thin bar), like {@link #mote} but turned by {@code spin}. */
+	private void shard(Graphics2D g, LocalPoint at, int plane, double angle, double r, int z, double spin, Color c, int a)
+	{
+		final Point p = Perspective.localToCanvas(client,
+			at.plus((int) Math.round(Math.cos(angle) * r), (int) Math.round(Math.sin(angle) * r)), plane, z);
+		if (p == null || a <= 0)
+		{
+			return;
+		}
+		final Graphics2D s = (Graphics2D) g.create();
+		s.translate(p.getX(), p.getY());
+		s.rotate(spin);
+		s.setColor(alpha(c, Math.min(255, a)));
+		s.fillRect(-3, -1, 6, 2);
+		s.dispose();
+	}
+
+	/** A full ring, {@code z} above the ground, drawn as one stroke. */
+	private void strokeRing(Graphics2D g, LocalPoint at, int plane, int radius, int z, Color c, int a, float width)
+	{
+		final Polygon p = arc(at, plane, radius, 0.0, 2 * Math.PI, SEGMENTS, z);
+		if (p != null)
+		{
+			g.setStroke(new BasicStroke(width * FX_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setColor(alpha(c, a));
+			g.draw(p);
+		}
+	}
+
+	/** A short line going straight out from the centre, between two radii. */
+	private void line(Graphics2D g, LocalPoint at, int plane, double angle, double r0, double r1, int z, Color c, int a,
+		float width)
+	{
+		final Point p0 = Perspective.localToCanvas(client,
+			at.plus((int) Math.round(Math.cos(angle) * r0), (int) Math.round(Math.sin(angle) * r0)), plane, z);
+		final Point p1 = Perspective.localToCanvas(client,
+			at.plus((int) Math.round(Math.cos(angle) * r1), (int) Math.round(Math.sin(angle) * r1)), plane, z);
+		if (p0 == null || p1 == null)
+		{
+			return;
+		}
+		g.setStroke(new BasicStroke(width * FX_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setColor(alpha(c, a));
+		g.drawLine(p0.getX(), p0.getY(), p1.getX(), p1.getY());
+	}
+
+	/** How fast a clashing ring swings between Saradomin blue and Zamorak red, and how fast it warps (ms). */
+	private static final double CLASH_COLOUR_MS = 1400.0;
+	private static final double CLASH_WARP_MS = 1100.0;
+
+	/** Saradomin blue and Zamorak red, swinging from one to the other. */
+	private static Color clashColour(long now)
+	{
+		final double t = 0.5 + 0.5 * Math.sin(now / CLASH_COLOUR_MS * 2 * Math.PI);
+		final Color a = Faction.SARADOMIN.getPrimary();
+		final Color b = Faction.ZAMORAK.getPrimary();
+		return new Color(
+			(int) Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
+			(int) Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+			(int) Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+	}
+
+	/** A ring whose radius ripples (three lobes, turning), for the clash. Null if off screen. */
+	private Polygon warpedRing(LocalPoint at, int plane, int radius, long now, double amount, double offset)
+	{
+		final Polygon p = new Polygon();
+		final double turn = now / CLASH_WARP_MS * 2 * Math.PI;
+		for (int i = 0; i <= SEGMENTS; i++)
+		{
+			final double a = 2 * Math.PI * i / SEGMENTS;
+			final double r = radius * (1 + amount * Math.sin(3 * a + turn + offset));
+			final LocalPoint lp = at.plus((int) Math.round(Math.cos(a) * r), (int) Math.round(Math.sin(a) * r));
+			final Point sp = Perspective.localToCanvas(client, lp, plane, 0);
+			if (sp == null)
+			{
+				return null;
+			}
+			p.addPoint(sp.getX(), sp.getY());
+		}
+		return p;
+	}
+
+	/** The aura rings (yours, teammates' and the Saradomin/Zamorak warp) are drawn this thin... */
+	private static final float AURA_THIN = 0.85f;
+	/** ...and at this opacity overall, so they sit a little lighter. */
+	private static final float AURA_OPACITY = 0.85f;
+
+	/** Runs one aura drawing at {@link #AURA_OPACITY}. */
+	private static void auraFaded(Graphics2D g, Runnable draw)
+	{
+		final java.awt.Composite old = g.getComposite();
+		g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, AURA_OPACITY));
+		try
+		{
+			draw.run();
+		}
+		finally
+		{
+			g.setComposite(old);
+		}
+	}
+
 	/** The ring under one player, in one god's colour; your own ({@code gauge}) also shows your PKP. */
-	private void drawAura(Graphics2D g, Player who, Faction faction, int plane, long now, boolean gauge)
+	private void drawAura(Graphics2D g, Player who, Faction faction, int plane, long now, boolean gauge, boolean clash)
 	{
 		LocalPoint at = who.getLocalLocation();
 		if (at == null)
@@ -150,6 +534,24 @@ class FactionAuraOverlay extends Overlay
 
 		double breath = 0.5 + 0.5 * Math.sin(now / PULSE_MS * 2 * Math.PI);
 		Color c = faction.getPrimary();
+		// a Saradominist and a Zamorakian close together: the disc warps, swinging red and blue
+		// (your own PKP gauge rings keep your god's colour, so they still read clearly)
+		Color disc = c;
+		if (clash)
+		{
+			final Polygon wo = warpedRing(at, plane, RADIUS, now, 0.09, 0.0);
+			final Polygon wi = warpedRing(at, plane, (int) (RADIUS * 0.62), now, 0.12, Math.PI);
+			if (wo != null && wi != null)
+			{
+				outer = wo;
+				inner = wi;
+			}
+			disc = clashColour(now);
+			if (!gauge)
+			{
+				c = disc;
+			}
+		}
 
 		// your PKP, as the gauge reads it
 		double pkp = RING_PKP;
@@ -183,27 +585,35 @@ class FactionAuraOverlay extends Overlay
 		// a soft disc: the band between the inner and outer ring, lightly filled
 		Area band = new Area(outer);
 		band.subtract(new Area(inner));
-		g.setColor(alpha(c, (int) (45 + 30 * breath)));
+		final Color fillC = clash ? disc : c;
+		g.setColor(alpha(fillC, (int) (45 + 30 * breath)));
 		g.fill(band);
-		g.setColor(alpha(c, (int) (18 + 12 * breath)));
+		g.setColor(alpha(fillC, (int) (18 + 12 * breath)));
 		g.fill(inner);
+		if (clash && gauge)
+		{
+			// your own ring: a warped, swinging rim around the gauge
+			g.setStroke(new BasicStroke(2.4f * AURA_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setColor(alpha(disc.brighter(), (int) (170 + 60 * breath)));
+			g.draw(outer);
+		}
 
 		if (!gauge)
 		{
 			// the glow, then the bright rim on top of it
-			g.setStroke(new BasicStroke(7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setStroke(new BasicStroke(7f * AURA_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.setColor(alpha(c, (int) (50 + 40 * breath)));
 			g.draw(outer);
-			g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setStroke(new BasicStroke(2.2f * AURA_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.setColor(alpha(c.brighter(), (int) (190 + 50 * breath)));
 			g.draw(outer);
-			g.setStroke(new BasicStroke(1.2f));
+			g.setStroke(new BasicStroke(1.2f * AURA_THIN));
 			g.setColor(alpha(c, (int) (110 + 40 * breath)));
 			g.draw(inner);
 
 			// three short bright arcs that turn slowly around the rim
 			double spin = (now % (long) SPIN_MS) / SPIN_MS * 2 * Math.PI;
-			g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setStroke(new BasicStroke(3f * AURA_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.setColor(alpha(Color.WHITE, (int) (120 + 60 * breath)));
 			for (int k = 0; k < 3; k++)
 			{
@@ -216,7 +626,7 @@ class FactionAuraOverlay extends Overlay
 		}
 		else
 		{
-			g.setStroke(new BasicStroke(1.2f));
+			g.setStroke(new BasicStroke(1.2f * AURA_THIN));
 			g.setColor(alpha(c, (int) (110 + 40 * breath)));
 			g.draw(inner);
 
@@ -258,7 +668,7 @@ class FactionAuraOverlay extends Overlay
 			Polygon t = arc(at, plane, RADIUS, a0, cw * track * 2 * Math.PI, steps(track), z);
 			if (t != null)
 			{
-				g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				g.setStroke(new BasicStroke(2.2f * AURA_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 				g.setColor(alpha(c, 55));
 				g.drawPolyline(t.xpoints, t.ypoints, t.npoints);
 			}
@@ -274,10 +684,10 @@ class FactionAuraOverlay extends Overlay
 		{
 			return;
 		}
-		g.setStroke(new BasicStroke(7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setStroke(new BasicStroke(7f * AURA_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.setColor(alpha(c, (int) (50 + 40 * breath)));
 		g.drawPolyline(f.xpoints, f.ypoints, f.npoints);
-		g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setStroke(new BasicStroke(2.6f * AURA_THIN, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.setColor(alpha(c.brighter(), (int) (200 + 50 * breath)));
 		g.drawPolyline(f.xpoints, f.ypoints, f.npoints);
 		// a bright bead where the PKP runs out

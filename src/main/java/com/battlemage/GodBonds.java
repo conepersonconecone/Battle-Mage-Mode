@@ -13,16 +13,19 @@ import net.runelite.client.util.Text;
 /**
  * The god bonds: when members of your group sworn to the same god are playing together (same world,
  * within {@link #RANGE} tiles of you), that god's bonus covers everyone in the group within range,
- * whatever their own god. Two of them make a Bond; three or more a Pact, which adds a second,
- * stronger bonus. The party box and on-screen crests show which are running.
+ * whatever their own god. One of them makes a Pact; two or more a Bond, which adds a second,
+ * stronger bonus. Saradomin gives both from one follower, unless a Zamorakian is within
+ * {@link #ZAMORAK_BLOCK} tiles of a Saradominist: then only the Bond. The party box and on-screen crests show which are running.
  */
 final class GodBonds
 {
 	/** Members of one god needed for the first tier (Bond) and the second (Pact). */
-	static final int BOND = 2;
-	static final int PACT = 3;
+	static final int BOND = 1;
+	static final int PACT = 2;
 	/** How close (tiles) a party member must be to count toward a bond. */
 	static final int RANGE = 20;
+	/** A Zamorakian this close (tiles) to a Saradominist holds back Saradomin's Pact. */
+	static final int ZAMORAK_BLOCK = 10;
 
 	private GodBonds()
 	{
@@ -32,7 +35,7 @@ final class GodBonds
 	static final class Snapshot
 	{
 		static final Snapshot EMPTY = new Snapshot(Collections.emptyMap(), Collections.emptyMap(),
-			Collections.emptyList(), null);
+			Collections.emptyList(), null, Collections.emptyMap(), false);
 
 		/** Per god: the group member ids counting (you included when you're sworn to that god). */
 		final Map<Faction, List<Long>> members;
@@ -41,13 +44,39 @@ final class GodBonds
 		/** Everyone in your group within range (not you), whatever their god: who the bonds cover. */
 		final List<Long> nearby;
 		final Faction mine;
+		/** Where each counted member (you included) stands. */
+		final Map<Long, WorldPoint> where;
+		/** In a party at all? Saradomin's one-follower Pact needs one. */
+		final boolean inParty;
 
-		Snapshot(Map<Faction, List<Long>> members, Map<Long, Integer> states, List<Long> nearby, Faction mine)
+		Snapshot(Map<Faction, List<Long>> members, Map<Long, Integer> states, List<Long> nearby, Faction mine,
+			Map<Long, WorldPoint> where, boolean inParty)
 		{
+			this.inParty = inParty;
 			this.members = members;
 			this.states = states;
 			this.nearby = nearby;
 			this.mine = mine;
+			this.where = where;
+		}
+
+		/** Is any Zamorakian within {@link #ZAMORAK_BLOCK} tiles of any Saradominist? */
+		boolean zamorakBlocksSaradomin()
+		{
+			for (long z : of(Faction.ZAMORAK))
+			{
+				final WorldPoint zp = where.get(z);
+				for (long s : of(Faction.SARADOMIN))
+				{
+					final WorldPoint sp = where.get(s);
+					if (zp != null && sp != null && zp.getPlane() == sp.getPlane()
+						&& zp.distanceTo2D(sp) <= ZAMORAK_BLOCK)
+					{
+						return true;
+					}
+				}
+			}
+			return false;
 		}
 
 		int count(Faction f)
@@ -60,6 +89,16 @@ final class GodBonds
 		int tier(Faction f)
 		{
 			final int n = count(f);
+			if (f == Faction.SARADOMIN && n >= BOND)
+			{
+				// Saradomin's light gives the whole Pact from one follower - unless Zamorak stands nearby
+				return zamorakBlocksSaradomin() ? 1 : 2;
+			}
+			if (f == Faction.ZAMORAK && n >= PACT && zamorakBlocksSaradomin())
+			{
+				// Saradomin's light, that close, smothers Chain Fury; Bloodlust burns on
+				return 1;
+			}
 			return n >= PACT ? 2 : n >= BOND ? 1 : 0;
 		}
 
@@ -92,10 +131,11 @@ final class GodBonds
 	static Snapshot compute(Client client, PartySync party, Faction mine, long myId)
 	{
 		final Player me = client.getLocalPlayer();
-		if (me == null || !party.inParty())
+		if (me == null)
 		{
 			return Snapshot.EMPTY;
 		}
+		// playing alone (no party): your own god's Bond still applies to you
 		final WorldPoint here = me.getWorldLocation();
 		final Map<String, Player> byName = new java.util.HashMap<>();
 		for (Player p : client.getPlayers())
@@ -108,11 +148,16 @@ final class GodBonds
 		final Map<Faction, List<Long>> members = new EnumMap<>(Faction.class);
 		final Map<Long, Integer> states = new java.util.HashMap<>();
 		final List<Long> nearby = new ArrayList<>();
+		final Map<Long, WorldPoint> where = new java.util.HashMap<>();
 		if (mine != null && mine.isGod())
 		{
 			members.computeIfAbsent(mine, k -> new ArrayList<>()).add(myId);
+			if (here != null)
+			{
+				where.put(myId, here);
+			}
 		}
-		for (PartySync.Mate m : party.mates())
+		for (PartySync.Mate m : party.inParty() ? party.mates() : java.util.Collections.<PartySync.Mate>emptyList())
 		{
 			if (!m.loggedIn || m.name == null)
 			{
@@ -126,6 +171,7 @@ final class GodBonds
 				continue;
 			}
 			nearby.add(m.memberId);
+			where.put(m.memberId, p.getWorldLocation());
 			states.put(m.memberId, m.state);
 			if (m.faction != null && m.faction.isGod())
 			{
@@ -136,7 +182,7 @@ final class GodBonds
 		{
 			Collections.sort(l);
 		}
-		return new Snapshot(members, states, nearby, mine);
+		return new Snapshot(members, states, nearby, mine, where, party.inParty());
 	}
 
 	/** Each god's bonuses: name and what it does, for the Bond (index 0) and the Pact (index 1). */
@@ -146,19 +192,19 @@ final class GodBonds
 		{
 			case SARADOMIN:
 				return new String[][]{
-					{"Shield of Faith", "your first Depletion every 15 seconds is prevented"},
+					{"Shield of Faith", "your first Depletion every 12 seconds is prevented"},
 					{"Sanctuary", "when someone in the group is Depleted, everyone else's next spell can't deplete them"}};
 			case GUTHIX:
 				return new String[][]{
-					{"Equilibrium", "every 10 seconds your PKP drifts 5% toward the middle"},
-					{"Equal Arms", "a magic, ranged and melee attack in a row (any order) freezes PKP for your next 2 attacks (15 second cooldown)"}};
+					{"Equilibrium", "every 6 seconds PKP drifts 15% toward the middle, and 25%/33% with 2/3 Guthix followers (others must stand within 7 tiles of a Guthix follower to share it)."},
+					{"Equal Arms", "a magic, ranged and melee attack in a row (any order) freezes PKP for your next 2 attacks (12 second cooldown)"}};
 			case ZAMORAK:
 				return new String[][]{
-					{"Bloodlust", "overload and depletion prevention have a 25% chance not to use a charge"},
-					{"Chain Fury", "when someone in the group overloads, everyone else loses 25 PKP (never depleting; 10 second cooldown)"}};
+					{"Bloodlust", "an overload has a 25% chance not to happen, and overload and depletion prevention have a 33% chance not to use a charge"},
+					{"Chain Fury", "when someone in the group overloads, everyone else loses 33 PKP (never depleting; 12 second cooldown); teammates not sworn to Zamorak only within 6 tiles of them"}};
 			case ZAROS:
 				return new String[][]{
-					{"Ancient Accord", "when everyone has cast within 4 seconds, PKP freezes for 4 seconds (12 second cooldown)"},
+					{"Ancient Accord", "casting 3 times in a row freezes your PKP for 4 seconds (12 second cooldown)"},
 					{"Empty Lord's Will", "ranged attacks have a 25% chance to gain no PKP, and Ancient Magicks cost 25% less"}};
 			default:
 				return new String[0][];
@@ -172,7 +218,7 @@ final class GodBonds
 		final int tier = s.tier(f);
 		final String[][] b = bonuses(f);
 		final StringBuilder sb = new StringBuilder(f.getDisplayName()).append(" - ").append(n).append(" nearby")
-			.append(tier == 2 ? " (Pact)" : tier == 1 ? " (Bond)" : "");
+			.append(tier == 2 ? " (Bond)" : tier == 1 ? " (Pact)" : "");
 		for (int i = 0; i < b.length; i++)
 		{
 			final boolean on = tier > i;
@@ -191,13 +237,22 @@ final class GodBonds
 		{
 			return null;
 		}
-		final StringBuilder sb = new StringBuilder("<col=ffcc66>").append(f.getDisplayName())
-			.append(" in a group</col>");
-		sb.append("</br><col=7cfc7c>Bond</col> (" + BOND + " of " + f.getDisplayName() + " in your group): ")
-			.append(b[0][0]).append(" - ").append(b[0][1]);
-		sb.append("</br><col=7cfc7c>Pact</col> (" + PACT + "+): ").append(b[1][0]).append(" - ").append(b[1][1]);
-		sb.append("</br><col=9a9a9a>Covers everyone in the group within ").append(RANGE).append(" tiles, whatever their god.</col>");
+		final StringBuilder sb = new StringBuilder("<col=ffcc66>").append(f.getDisplayName()).append("</col>");
+		sb.append("</br><col=7cfc7c>Pact</col>: ").append(b[0][0]).append(" - ").append(noDistances(b[0][1]));
+		sb.append("</br><col=7cfc7c>Bond</col>").append(f == Faction.SARADOMIN ? "" : " (" + PACT + "+ in party)").append(": ").append(b[1][0]).append(" - ").append(noDistances(b[1][1]));
+		if (f == Faction.SARADOMIN)
+		{
+			sb.append("</br><col=ffcc66>One Saradominist brings both the Pact and the Bond to the party.</col>");
+		}
 		return sb.toString();
+	}
+
+	/** A bond's description without its tile distances (the faction choice keeps those to be found out in play). */
+	private static String noDistances(String text)
+	{
+		return text
+			.replace(" (others must stand within 7 tiles of a Guthix follower to share it)", "")
+			.replace("; teammates not sworn to Zamorak only within 6 tiles of them", "");
 	}
 
 	/** A tooltip (HTML) for one god's bond as it stands. */
@@ -208,13 +263,17 @@ final class GodBonds
 		final String[][] b = bonuses(f);
 		final StringBuilder sb = new StringBuilder("<html><b>").append(f.getDisplayName()).append("</b> - ");
 		sb.append(n == 0 ? "nobody nearby" : n + " nearby");
-		sb.append(tier == 2 ? " (Pact)" : tier == 1 ? " (Bond)" : "");
+		sb.append(tier == 2 ? " (Bond)" : tier == 1 ? " (Pact)" : "");
 		for (int i = 0; i < b.length; i++)
 		{
 			final boolean on = tier > i;
 			sb.append("<br>").append(on ? "<font color='#7CFC7C'>" : "<font color='#9a9a9a'>")
-				.append(i == 0 ? "Bond (" + BOND + "): " : "Pact (" + PACT + "+): ")
+				.append(i == 0 ? "Pact (" + BOND + "): " : "Bond (" + PACT + "+): ")
 				.append(b[i][0]).append("</font> - ").append(b[i][1]);
+		}
+		if (f == Faction.SARADOMIN)
+		{
+			sb.append("<br><i>One Saradominist brings both the Pact and the Bond.</i>");
 		}
 		sb.append("<br><i>Covers everyone in your group within ").append(RANGE).append(" tiles.</i>");
 		return sb.append("</html>").toString();

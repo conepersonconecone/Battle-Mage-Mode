@@ -13,6 +13,7 @@ import net.runelite.api.events.GraphicChanged;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.StatChanged;
 import net.runelite.api.gameval.SpotanimID;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.party.PartyMember;
@@ -62,6 +63,20 @@ class LunarBlessings
 	private long healSeenMs;
 	private long vengSeenMs;
 
+	/**
+	 * Snowy knight mix: in a multi-combat area it also heals up to three players within 2 tiles of the
+	 * drinker. A teammate's word that they drank one only counts if they are a follower of Saradomin
+	 * (asked of the plugin), they stand within 2 tiles of you, you are in a multi-combat area, and your
+	 * own Hitpoints were seen to rise just before or after.
+	 */
+	private static final int MIX_REACH = 2;
+	private java.util.function.LongPredicate mixFromSaradomin = id -> false;
+	private long mixFromId;
+	private String mixFrom;
+	private long mixUntilMs;
+	private long hpGainMs;
+	private int lastHp = -1;
+
 	@Inject
 	LunarBlessings(Client client, ClientThread clientThread, PartyService party)
 	{
@@ -73,6 +88,21 @@ class LunarBlessings
 	void setOnBlessed(BiConsumer<Integer, String> r)
 	{
 		onBlessed = r == null ? (k, n) -> { } : r;
+	}
+
+	/** Is this party member a follower of Saradomin in your group? Set by the plugin. */
+	void setMixFromSaradomin(java.util.function.LongPredicate p)
+	{
+		mixFromSaradomin = p == null ? id -> false : p;
+	}
+
+	/** You (a follower of Saradomin) drank a Snowy knight mix: tells the party. */
+	void sendMix()
+	{
+		if (party.isInParty() && party.getLocalMember() != null)
+		{
+			party.send(new BattleMagePartyBlessing(BattleMagePartyBlessing.MIX, 0L));
+		}
 	}
 
 	@Subscribe
@@ -137,6 +167,16 @@ class LunarBlessings
 	@Subscribe
 	public void onStatChanged(StatChanged e)
 	{
+		if (e.getSkill() == Skill.HITPOINTS)
+		{
+			final int hp = e.getBoostedLevel();
+			if (lastHp >= 0 && hp > lastHp)
+			{
+				hpGainMs = System.currentTimeMillis();
+				tryMix();
+			}
+			lastHp = hp;
+		}
 		if (pendingKind != 0 && e.getSkill() == Skill.MAGIC && magicXp >= 0 && e.getXp() > magicXp)
 		{
 			confirm();
@@ -168,6 +208,24 @@ class LunarBlessings
 	public void onBattleMagePartyBlessing(BattleMagePartyBlessing e)
 	{
 		final PartyMember me = party.getLocalMember();
+		if (me != null && e.k == BattleMagePartyBlessing.MIX && e.getMemberId() != me.getMemberId())
+		{
+			final PartyMember drinker = party.getMemberById(e.getMemberId());
+			if (drinker == null || drinker.getDisplayName() == null)
+			{
+				return;
+			}
+			final long id = e.getMemberId();
+			final String name = drinker.getDisplayName();
+			clientThread.invoke(() ->
+			{
+				mixFromId = id;
+				mixFrom = name;
+				mixUntilMs = System.currentTimeMillis() + INCOMING_WAIT_MS;
+				tryMix();
+			});
+			return;
+		}
 		if (me == null || e.t != me.getMemberId() || e.getMemberId() == me.getMemberId())
 		{
 			return;
@@ -216,6 +274,56 @@ class LunarBlessings
 			}
 			onBlessed.accept(kind, incomingFrom);
 		}
+	}
+
+	/** Client thread: a teammate's Snowy knight mix counts for you once it is seen to have healed you. */
+	private void tryMix()
+	{
+		if (mixFrom == null)
+		{
+			return;
+		}
+		final long now = System.currentTimeMillis();
+		if (now > mixUntilMs)
+		{
+			mixFrom = null;
+			return;
+		}
+		if (hpGainMs <= 0 || now - hpGainMs > INCOMING_WAIT_MS)
+		{
+			return;
+		}
+		final String from = mixFrom;
+		final long fromId = mixFromId;
+		mixFrom = null;
+		hpGainMs = 0;
+		if (client.getVarbitValue(VarbitID.MULTIWAY_INDICATOR) != 1 || !mixFromSaradomin.test(fromId)
+			|| !standingNear(from))
+		{
+			return;
+		}
+		onBlessed.accept(BattleMagePartyBlessing.MIX, from);
+	}
+
+	/** Is this player standing within {@link #MIX_REACH} tiles of you? */
+	private boolean standingNear(String name)
+	{
+		final Player me = client.getLocalPlayer();
+		if (me == null || me.getWorldLocation() == null)
+		{
+			return false;
+		}
+		final String want = Text.standardize(name);
+		for (Player p : client.getPlayers())
+		{
+			if (p != null && p != me && p.getName() != null && Text.standardize(p.getName()).equals(want))
+			{
+				final net.runelite.api.coords.WorldPoint w = p.getWorldLocation();
+				return w != null && w.getPlane() == me.getWorldLocation().getPlane()
+					&& w.distanceTo2D(me.getWorldLocation()) <= MIX_REACH;
+			}
+		}
+		return false;
 	}
 
 	/** The party member id for a character name, or -1 if they aren't in your party. */

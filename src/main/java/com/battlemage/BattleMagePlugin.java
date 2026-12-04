@@ -138,14 +138,17 @@ public class BattleMagePlugin extends Plugin
 	private int lastCombatLevel;
 	/** Ranged xp as last seen (-1 until the login reading), for the first-xp cannon reminder. */
 	private int lastRangedXp = -1;
-	/** Saved once the first-Ranged-xp cannon reminder has been shown. */
-	private static final String KEY_CANNON_FIRST = "cannonFirstXpShown";
+	/**
+	 * Saved once the first-Ranged-xp cannon reminder has been shown. (Renamed when the cannon rules
+	 * changed to 75 for everyone and 82 for Zaros, so everyone sees it once more.)
+	 */
+	private static final String KEY_CANNON_FIRST = "cannonFirstXpShown75";
 	/** Saved once the Combat Level 99 renewal notice has been shown. */
 	private static final String KEY_RENEW_SEEN = "renewNoticeShown";
 	/** Saved when "Don't remind me again" is ticked on the renewal notice. */
 	private static final String KEY_RENEW_OFF = "renewNoticeOff";
-	/** Saved when "Don't remind me again" is ticked on the cannon reminder. */
-	private static final String KEY_CANNON_OFF = "cannonReminderOff";
+	/** Saved when "Don't remind me again" is ticked on the cannon reminder (renamed with the rule change too). */
+	private static final String KEY_CANNON_OFF = "cannonReminderOff75";
 
 	/** Hitpoints as last seen, so the drop to 0 is caught once. */
 	private int lastBoostedHp = -1;
@@ -413,7 +416,6 @@ public class BattleMagePlugin extends Plugin
 	private long lastCastMs;
 
 	// ---- god bonds (party members of the same god playing together; see GodBonds)
-	@Inject private GodBondsOverlay godBondsOverlay;
 	/** Who counts toward each god's bond right now (read by the party box and the on-screen icons). */
 	private volatile GodBonds.Snapshot bonds = GodBonds.Snapshot.EMPTY;
 	private long shieldReadyMs;
@@ -480,6 +482,11 @@ public class BattleMagePlugin extends Plugin
 	/** Alcohol: sips stacked so far and when the last one wears off. */
 	private int drunkSips;
 	private long drunkUntilMs;
+	/** Bear feet: the extra sips a first sip counted for, while worn, and until when (half the usual time). */
+	private int bearSips;
+	/** Overload and depletion prevention (per attack) each stack up to this many; new charges add on top. */
+	static final int MAX_PREVENTION_STACKS = 5;
+	private long bearSipsUntilMs;
 	private final Set<String> alcoholNames = new HashSet<>();
 	private final Set<Integer> alcoholIds = new HashSet<>();
 	private final Map<String, Integer> spellCostItemNames = new HashMap<>();
@@ -512,6 +519,9 @@ public class BattleMagePlugin extends Plugin
 	private static final int AVERTED_OVERLOAD = 0;
 	private static final int AVERTED_DEPLETION = 1;
 	private static final int AVERTED_CRITICAL = 2;
+	/** A god bond stopped it outright. */
+	private static final int PREVENTED_OVERLOAD = 3;
+	private static final int PREVENTED_DEPLETION = 4;
 
 	/**
 	 * Floats "OVERLOAD AVERTED" (or depletion, or critical) up the PKP popup column, in that
@@ -519,6 +529,10 @@ public class BattleMagePlugin extends Plugin
 	 */
 	private void noteAverted(int which)
 	{
+		if (which == AVERTED_OVERLOAD || which == AVERTED_DEPLETION)
+		{
+			bondFx(BondFx.AVERTED);
+		}
 		if (!look.pkpPopupsEnabled())
 		{
 			return;
@@ -532,6 +546,14 @@ public class BattleMagePlugin extends Plugin
 				c = look.overloadColor();
 				break;
 			case AVERTED_DEPLETION:
+				text = "DEPLETION AVERTED";
+				c = look.depletedColor();
+				break;
+			case PREVENTED_OVERLOAD:
+				text = "OVERLOAD AVERTED";
+				c = look.overloadColor();
+				break;
+			case PREVENTED_DEPLETION:
 				text = "DEPLETION AVERTED";
 				c = look.depletedColor();
 				break;
@@ -778,10 +800,13 @@ public class BattleMagePlugin extends Plugin
 		spendScaleUntilMs = 0L;
 		drunkSips = 0;
 		drunkUntilMs = 0L;
+		bearSips = 0;
+		bearSipsUntilMs = 0L;
 		// An oath already sworn means the reveal happened in some earlier session; show the bar
 		// straight away rather than replaying the animation on every login.
 		revealStartMs = oath.isSworn() ? 1L : 0L;
 		lastCastMs = 0L;
+		accordStreak = 0;
 		attackMode = true;
 		freezeUntilMs = 0L;
 		freezeAttacks = 0;
@@ -827,7 +852,7 @@ public class BattleMagePlugin extends Plugin
 		});
 		// The faction pop-up is reached only through the Wise Old Man: ring the Cowbell amulet beside
 		// him and choose Begin Battle-Mage Mode.
-		wiseOldMan.setOnBegin(this::openOnboarding);
+		wiseOldMan.setOnBegin(() -> openOnboarding(true));
 		wiseOldMan.setOnDenounce(this::denounceCeremony);
 		wiseOldMan.setOnFactionless(this::factionlessCeremony);
 		eventBus.register(wiseOldMan);
@@ -837,6 +862,7 @@ public class BattleMagePlugin extends Plugin
 		eventBus.register(deathSignposts);
 		eventBus.register(lunarBlessings);
 		lunarBlessings.setOnBlessed(this::blessed);
+		lunarBlessings.setMixFromSaradomin(this::isSaradominMate);
 		partySync.setOnOrdain(this::ordainOn);
 		eventBus.register(cowbellRing);
 		// RuneLite's own party data: names, stats, spec, run energy, inventory, gear, prayers, rune
@@ -847,7 +873,6 @@ public class BattleMagePlugin extends Plugin
 		overlayManager.add(partyPkpOverlay);
 		overlayManager.add(floatingStateText);
 		overlayManager.add(baldBubble);
-		overlayManager.add(godBondsOverlay);
 		overlayManager.add(pkpOrbOverlay);
 		overlayManager.add(respectsOverlay);
 		beginHintShown = false;
@@ -872,7 +897,7 @@ public class BattleMagePlugin extends Plugin
 					clientThread.invoke(() -> noteLevelUp("Magic", 88, skillColor(Skill.MAGIC)));
 				}
 			}, partyBoxWithBonds());
-		panel.setOpenOath(() -> clientThread.invoke(this::openOnboarding));
+		panel.setOpenOath(() -> clientThread.invoke(() -> openOnboarding(false)));
 		panel.setOpenRenewal(() -> clientThread.invoke(this::openRenewal));
 		panel.setOnTithesHover(this::tithesChoir);
 		panel.setOnTithesClick(this::tithesClicked);
@@ -1207,8 +1232,9 @@ public class BattleMagePlugin extends Plugin
 	}
 
 	/** Opens the oath screen over the game view. */
-	void openOnboarding()
+	void openOnboarding(boolean atWiseOldMan)
 	{
+		onboardingOverlay.setHoverTips(atWiseOldMan);
 		// A restart, not a nudge. Anything else drawing over the game view steps aside first, the
 		// oath screen is closed before it is reopened so it always begins at the gods rather than
 		// wherever it was left, and the bar is hidden again so Lock-in ends with the same pop-in a
@@ -1237,6 +1263,7 @@ public class BattleMagePlugin extends Plugin
 		}
 		onboardingOverlay.close();
 		clearReveal();
+		onboardingOverlay.setHoverTips(false);
 		onboardingOverlay.openLockedTo(oath.getFaction());
 	}
 
@@ -1358,7 +1385,6 @@ public class BattleMagePlugin extends Plugin
 		overlayManager.remove(partyPkpOverlay);
 		overlayManager.remove(floatingStateText);
 		overlayManager.remove(baldBubble);
-		overlayManager.remove(godBondsOverlay);
 		overlayManager.remove(pkpOrbOverlay);
 		overlayManager.remove(respectsOverlay);
 		eventBus.unregister(partySync);
@@ -1366,6 +1392,7 @@ public class BattleMagePlugin extends Plugin
 		eventBus.unregister(deathSignposts);
 		eventBus.unregister(lunarBlessings);
 		lunarBlessings.setOnBlessed(null);
+		lunarBlessings.setMixFromSaradomin(null);
 		partySync.setOnOrdain(null);
 		clientThread.invoke(deathSignposts::clear);
 		overlayManager.remove(factionlessBlackout);
@@ -1994,8 +2021,8 @@ public class BattleMagePlugin extends Plugin
 	 */
 	private boolean cannonWindowClosed()
 	{
-		return rules.enforceCannonLevel() && rules.cannonWindowFor(oath.isSworn() ? oath.getFaction() : null)
-			&& rangedLevel() >= rules.cannonMaxRangedLevel();
+		final Faction f = oath.isSworn() ? oath.getFaction() : null;
+		return rules.enforceCannonLevel() && rules.cannonWindowFor(f) && rangedLevel() >= rules.cannonMaxRangedLevel(f);
 	}
 
 	private int rangedLevel()
@@ -2170,21 +2197,48 @@ public class BattleMagePlugin extends Plugin
 		}
 		long now = System.currentTimeMillis();
 		int sips = now < drunkUntilMs ? drunkSips : 0;
-		// a fresh first sip with worn Bear feet counts as several; they stay counted if the feet come off
-		int add = 1;
-		if (sips == 0 && !firstSipByName.isEmpty())
+		// The bear set (Bearhead, Bear feet): wearing either makes a fresh first sip count as several -
+		// the extra sips only while a bear piece stays on - but every sip then lasts half as long.
+		// Wearing the whole set keeps the full time.
+		final Set<String> worn = wornNames();
+		int bearWorn = 0;
+		int firstSipCount = 1;
+		for (Map.Entry<String, Integer> e : firstSipByName.entrySet())
 		{
-			for (String worn : wornNames())
+			if (worn.contains(e.getKey()))
 			{
-				Integer n = firstSipByName.get(worn);
-				if (n != null && n > add)
-				{
-					add = n;
-				}
+				bearWorn++;
+				firstSipCount = Math.max(firstSipCount, e.getValue());
 			}
 		}
-		drunkSips = Math.min(Math.max(1, booze.maxSips), sips + add);
-		drunkUntilMs = now + Math.max(1, booze.seconds) * 1000L;
+		final boolean fullSet = bearWorn > 0 && bearWorn == firstSipByName.size();
+		final long lastsMs = Math.max(1, booze.seconds) * (bearWorn > 0 && !fullSet ? 500L : 1000L);
+		if (sips == 0 && firstSipCount > 1)
+		{
+			bearSips = firstSipCount - 1;
+			bearSipsUntilMs = now + lastsMs;
+		}
+		else if (bearSips > 0 && now < bearSipsUntilMs)
+		{
+			// a later sip restarts the timer for the bonus sips too
+			bearSipsUntilMs = now + lastsMs;
+		}
+		drunkSips = Math.min(Math.max(1, booze.maxSips), sips + 1);
+		drunkUntilMs = now + lastsMs;
+	}
+
+	/** Is any of these items worn right now? */
+	private boolean wearingAny(java.util.Collection<String> names)
+	{
+		final Set<String> worn = wornNames();
+		for (String n : names)
+		{
+			if (worn.contains(n))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Is this drink on the alcohol list? */
@@ -2194,6 +2248,16 @@ public class BattleMagePlugin extends Plugin
 	}
 
 	/** Ends any depletion immunity, timed or counted. */
+	/**
+	 * Guthix's balance: for a follower of Guthix, everything that ends an overload or a depletion
+	 * (Heal Other, a clearing effect, or prevention gained while already in that state) leaves PKP at
+	 * half the maximum.
+	 */
+	private boolean guthixBalance()
+	{
+		return oath.isSworn() && oath.getFaction() == Faction.GUTHIX;
+	}
+
 	private void clearDepletionImmunity()
 	{
 		depletionImmuneUntilMs = 0L;
@@ -2215,7 +2279,19 @@ public class BattleMagePlugin extends Plugin
 	/** Sips of alcohol still in effect, or 0. */
 	int drunkSipsActive()
 	{
-		return System.currentTimeMillis() < drunkUntilMs ? drunkSips : 0;
+		final long now = System.currentTimeMillis();
+		if (now >= drunkUntilMs)
+		{
+			return 0;
+		}
+		int extra = 0;
+		if (bearSips > 0 && now < bearSipsUntilMs && wearingAny(firstSipByName.keySet()))
+		{
+			extra = bearSips;
+		}
+		final ContentPack.Alcohol booze = rules.alcohol();
+		final int cap = booze == null ? 5 : Math.max(1, booze.maxSips);
+		return Math.min(cap, drunkSips + extra);
 	}
 
 	/**
@@ -2274,6 +2350,14 @@ public class BattleMagePlugin extends Plugin
 	private void applyConsumable(int itemId)
 	{
 		noteAlcohol(itemId);
+		if (isSnowyKnightMix(itemId))
+		{
+			snowyKnightMixDrunk();
+		}
+		else if (isSnowyKnight(itemId))
+		{
+			snowyKnightReleased();
+		}
 		Integer amount = restoreAmount(itemId);
 		if (amount == null)
 		{
@@ -2517,7 +2601,8 @@ public class BattleMagePlugin extends Plugin
 		}
 		if (option != null
 			&& (option.equalsIgnoreCase("Eat") || option.equalsIgnoreCase("Drink")
-				|| (isUseUpOption(option) && hasConsumableRule(clickedItemId))))
+				|| (isUseUpOption(option) && hasConsumableRule(clickedItemId))
+				|| (option.equalsIgnoreCase("Release") && isSnowyKnight(clickedItemId))))
 		{
 			int itemId = clickedItemId;
 			// Nothing applies on the click itself: spam-clicking a drink must not stack its effect. The
@@ -2869,7 +2954,7 @@ public class BattleMagePlugin extends Plugin
 		lastRangedXp = xp;
 		// the first reading after login only sets the baseline
 		if (before < 0 || !oath.isSworn() || !rules.enforceCannonLevel()
-			|| !rules.cannonWindowFor(oath.getFaction()) || level >= rules.cannonMaxRangedLevel())
+			|| !rules.cannonWindowFor(oath.getFaction()) || level >= rules.cannonMaxRangedLevel(oath.getFaction()))
 		{
 			return;
 		}
@@ -2885,7 +2970,7 @@ public class BattleMagePlugin extends Plugin
 			configManager.setConfiguration(Oath.GROUP, KEY_CANNON_FIRST, true);
 		}
 		combatNotice.remind("The Dwarf Multicannon is a window, not an unlock. You may place one while your Ranged is under "
-			+ rules.cannonMaxRangedLevel() + "; afterwards it becomes an over-priced souvenir.", KEY_CANNON_OFF);
+			+ rules.cannonMaxRangedLevel(oath.getFaction()) + "; afterwards it becomes an over-priced souvenir.", KEY_CANNON_OFF);
 	}
 
 	/** Hitpoints at or above this after a death mean the player has respawned. */
@@ -3451,12 +3536,15 @@ public class BattleMagePlugin extends Plugin
 		if (gain > 0 && "ranged".equals(kind) && bonds.active(Faction.ZAROS, 2) && stateSaveRng.nextInt(100) < 25)
 		{
 			gain = 0;
+			bondFx(BondFx.EMPTY_LORDS_WILL);
 		}
 		// Guthix's Equal Arms: frozen for the 2 attacks after a magic, ranged and melee attack in a row
 		if (equalArms(kind))
 		{
 			gain = 0;
 		}
+		// a melee or ranged attack breaks Zaros's run of casts
+		accordStreak = 0;
 		// another restoring attack while still overloaded, before resolving by casting (the resolution condition)
 		// any restoring attack while overloaded escalates - one the player clicked, or one auto-retaliate
 		// threw for them
@@ -3497,6 +3585,14 @@ public class BattleMagePlugin extends Plugin
 		{
 			nowOverloaded = false;
 			noteAverted(AVERTED_OVERLOAD);
+		}
+		// Zamorak's Bloodlust: a fresh overload has a 25% chance not to happen
+		if (nowOverloaded && !overloadActive && bonds.active(Faction.ZAMORAK, 1) && stateSaveRng.nextInt(100) < 25)
+		{
+			nowOverloaded = false;
+			noteAverted(PREVENTED_OVERLOAD);
+			bondSay("Bloodlust: the overload didn't take hold.");
+			bondFx(BondFx.BLOODLUST);
 		}
 		// a worn Cowbell amulet with PKP in its empty-side store Exhumes it to stop the overload
 		if (nowOverloaded && !overloadActive && cowbellAutoSave(1))
@@ -3753,15 +3849,18 @@ public class BattleMagePlugin extends Plugin
 	private void godBondsTick()
 	{
 		final long now = System.currentTimeMillis();
-		if (!partySync.inParty() || !oath.isSworn())
+		// bonds apply alone too (your own god's Bond); only an unsworn player has none
+		if (!oath.isSworn())
 		{
 			bonds = GodBonds.Snapshot.EMPTY;
+			noteBondTiers(bonds);
 			mateStatesSeen.clear();
 			return;
 		}
 		final long myId = partySync.myMemberId();
 		final GodBonds.Snapshot snap = GodBonds.compute(client, partySync, oath.getFaction(), myId);
 		bonds = snap;
+		noteBondTiers(snap);
 
 		// someone in the group (within range) just Depleted or Overloaded
 		for (Map.Entry<Long, Integer> e : snap.states.entrySet())
@@ -3777,52 +3876,91 @@ public class BattleMagePlugin extends Plugin
 			{
 				sanctuary(now);
 			}
+			// Chain Fury always reaches a follower of Zamorak; anyone else only within CHAIN_FURY_REACH
+			// tiles of the teammate who overloaded
 			if ((st & BattleMagePartyUpdate.OVERLOADED) != 0 && (before & BattleMagePartyUpdate.OVERLOADED) == 0
-				&& snap.active(Faction.ZAMORAK, 2))
+				&& snap.active(Faction.ZAMORAK, 2)
+				&& (oath.getFaction() == Faction.ZAMORAK || withinOf(snap, e.getKey(), CHAIN_FURY_REACH)))
 			{
 				chainFury(now);
 			}
 		}
 		mateStatesSeen.keySet().retainAll(snap.states.keySet());
 
-		// Zaros's Ancient Accord: everyone in range has cast in the last 4 seconds -> PKP freezes for 4
-		if (snap.active(Faction.ZAROS, 1) && now >= accordReadyMs && lastCastMs > 0 && now - lastCastMs <= 4000L
-			&& !snap.nearby.isEmpty())
-		{
-			boolean all = true;
-			for (long id : snap.nearby)
-			{
-				if ((snap.states.getOrDefault(id, 0) & BattleMagePartyUpdate.CAST_RECENT) == 0)
-				{
-					all = false;
-					break;
-				}
-			}
-			if (all)
-			{
-				accordReadyMs = now + 12000L;
-				freezeUntilMs = Math.max(freezeUntilMs, now + 4000L);
-				bondSay("Ancient Accord: your PKP is frozen for 4 seconds.");
-			}
-		}
-
-		// Guthix's Equilibrium: every 10 seconds PKP drifts 5% toward the middle
+		// Guthix's Equilibrium: every 6 seconds PKP drifts 15% toward the middle, 25% with two Guthix
+		// followers, or 33% with three (see equilibriumSources)
 		if (snap.active(Faction.GUTHIX, 1) && now >= equilibriumNextMs)
 		{
-			equilibriumNextMs = now + 10000L;
-			if (!isPkpFrozen())
+			equilibriumNextMs = now + 6000L;
+			final int sources = equilibriumSources(snap);
+			if (!isPkpFrozen() && sources > 0)
 			{
 				final double mid = effectiveMax() * 0.5;
-				final double step = effectiveMax() * 0.05;
+				final double step = effectiveMax() * (sources >= 3 ? 0.33 : sources == 2 ? 0.25 : 0.15);
 				final double to = pkp < mid ? Math.min(mid, pkp + step) : Math.max(mid, pkp - step);
 				if (to != pkp)
 				{
 					final double before = pkp;
 					setPkp(to, false, false);
 					notePkpChange(pkp - before);
+					bondFx(BondFx.EQUILIBRIUM);
 				}
 			}
 		}
+	}
+
+	/** How close (tiles) someone not sworn to Zamorak must be to the teammate whose overload sets off Chain Fury. */
+	private static final int CHAIN_FURY_REACH = 6;
+
+	/** Is this party member (as the snapshot last placed them) within {@code reach} tiles of you? */
+	private boolean withinOf(GodBonds.Snapshot snap, long memberId, int reach)
+	{
+		final Player me = client.getLocalPlayer();
+		final WorldPoint here = me == null ? null : me.getWorldLocation();
+		final WorldPoint there = snap.where.get(memberId);
+		return here != null && there != null && here.getPlane() == there.getPlane()
+			&& here.distanceTo2D(there) <= reach;
+	}
+
+	/** How close (tiles) someone not sworn to Guthix must stand to a Guthix follower to share Equilibrium. */
+	private static final int EQUILIBRIUM_REACH = 7;
+
+	/**
+	 * How many Guthix followers Equilibrium draws on for you (capped at 3). A follower of Guthix counts
+	 * every Guthix follower in the group, however far apart. Anyone else counts only the Guthix
+	 * followers within {@link #EQUILIBRIUM_REACH} tiles of them.
+	 */
+	private int equilibriumSources(GodBonds.Snapshot snap)
+	{
+		if (oath.getFaction() == Faction.GUTHIX)
+		{
+			int n = 1;
+			for (PartySync.Mate m : partySync.inParty() ? partySync.mates() : java.util.Collections.<PartySync.Mate>emptyList())
+			{
+				if (!m.self && m.loggedIn && m.faction == Faction.GUTHIX)
+				{
+					n++;
+				}
+			}
+			return Math.min(3, n);
+		}
+		final Player me = client.getLocalPlayer();
+		final WorldPoint here = me == null ? null : me.getWorldLocation();
+		if (here == null)
+		{
+			return 0;
+		}
+		int n = 0;
+		for (long id : snap.of(Faction.GUTHIX))
+		{
+			final WorldPoint p = snap.where.get(id);
+			if (p != null && p.getPlane() == here.getPlane() && p.distanceTo2D(here) <= EQUILIBRIUM_REACH)
+			{
+				n++;
+			}
+		}
+		// (the test board can force the Bond with no Guthix follower about: treat that as one)
+		return snap.of(Faction.GUTHIX).isEmpty() ? 1 : Math.min(3, n);
 	}
 
 	/** Who counts toward each god's bond right now. Any thread. */
@@ -3846,32 +3984,117 @@ public class BattleMagePlugin extends Plugin
 		{
 			return false;
 		}
-		shieldReadyMs = now + 15000L;
-		noteAverted(AVERTED_DEPLETION);
+		shieldReadyMs = now + 12000L;
+		noteAverted(PREVENTED_DEPLETION);
 		bondSay("Shield of Faith stopped a Depletion.");
+		bondFx(BondFx.SHIELD_OF_FAITH);
 		return true;
+	}
+
+	/** When Bloodlust last saved an overload [0] or depletion [1] prevention charge (ms), for the sticker text. */
+	private final long[] chargeSavedMs = new long[2];
+
+	/** How long "CHARGE SAVED" shows above a prevention sticker (ms). */
+	static final long CHARGE_SAVED_MS = 1600L;
+
+	/** When this kind of prevention sticker last had a charge saved (0 if never). */
+	long chargeSavedAt(EffectKind kind)
+	{
+		return kind == EffectKind.OVERLOAD_IMMUNE ? chargeSavedMs[0]
+			: kind == EffectKind.DEPLETION_IMMUNE ? chargeSavedMs[1] : 0L;
+	}
+
+	/** Bond procs still playing on your X-Ray ring. */
+	private final java.util.concurrent.ConcurrentLinkedDeque<BondFx.Fired> bondFxFired =
+		new java.util.concurrent.ConcurrentLinkedDeque<>();
+
+	/** A bond or pact just fired: flash it on your X-Ray aura. */
+	private void bondFx(BondFx fx)
+	{
+		final long now = System.currentTimeMillis();
+		bondFxFired.removeIf(f -> now - f.atMs > BondFx.LIFE_MS);
+		if (bondFxFired.size() < 12)
+		{
+			bondFxFired.add(new BondFx.Fired(fx, now));
+		}
+	}
+
+	/** The bond procs still playing (read by the aura overlay). */
+	java.util.List<BondFx.Fired> bondFxPlaying()
+	{
+		final long now = System.currentTimeMillis();
+		final java.util.List<BondFx.Fired> out = new ArrayList<>();
+		for (BondFx.Fired f : bondFxFired)
+		{
+			if (now - f.atMs <= BondFx.LIFE_MS)
+			{
+				out.add(f);
+			}
+		}
+		return out;
+	}
+
+	/** Casts in a row (no melee or ranged attack between), for Zaros's Ancient Accord. */
+	private int accordStreak;
+
+	/**
+	 * Zaros's Ancient Accord (Bond): the third cast in a row freezes PKP for 4 seconds (12 second
+	 * cooldown). Called after the cast's own PKP has been paid. Client thread.
+	 */
+	private void ancientAccord()
+	{
+		accordStreak++;
+		final long now = System.currentTimeMillis();
+		if (accordStreak >= 3 && bonds.active(Faction.ZAROS, 1) && now >= accordReadyMs)
+		{
+			accordStreak = 0;
+			accordReadyMs = now + 12000L;
+			freezeUntilMs = Math.max(freezeUntilMs, now + 4000L);
+			bondSay("Ancient Accord: three casts in a row - your PKP is frozen for 4 seconds.");
+			bondFx(BondFx.ANCIENT_ACCORD);
+		}
+	}
+
+	/** The bond tiers last shown in the side panel, so it only redraws when one changes. */
+	private int shownBondTiers = -1;
+
+	/** The side panel is the only place bonds show: redraw it when any god's tier changes. */
+	private void noteBondTiers(GodBonds.Snapshot s)
+	{
+		int sig = 0;
+		for (Faction f : Faction.values())
+		{
+			sig = sig * 3 + (f.isGod() ? s.tier(f) : 0);
+		}
+		if (sig != shownBondTiers)
+		{
+			shownBondTiers = sig;
+			partySync.notifyChange();
+		}
 	}
 
 	/** Saradomin's Sanctuary: someone in the group Depleted, so your next spell can't deplete you. */
 	private void sanctuary(long now)
 	{
 		lapseIdleImmunityAttacks(now);
-		depletionImmuneAttacks = Math.min(depletionImmuneAttacks + 1, 100);
+		depletionImmuneAttacks = Math.min(depletionImmuneAttacks + 1, MAX_PREVENTION_STACKS);
 		immunityAttacksExpireMs = now + IMMUNITY_ATTACKS_IDLE_MS;
 		bondSay("Sanctuary: an ally was Depleted, so your next spell can't deplete you.");
+		bondFx(BondFx.SANCTUARY);
 	}
 
-	/** Zamorak's Chain Fury: an ally overloaded, so you lose 25 PKP (never into depletion). */
+	/** Zamorak's Chain Fury: an ally overloaded, so you lose 33 PKP (never into depletion). */
 	private void chainFury(long now)
 	{
 		if (now < furyReadyMs || isPkpFrozen() || pkp <= 0)
 		{
 			return;
 		}
-		furyReadyMs = now + 10000L;
+		furyReadyMs = now + 12000L;
 		final double before = pkp;
-		setPkp(Math.max(0, pkp - 25), false, false);
+		setPkp(Math.max(0, pkp - 33), false, false);
 		notePkpChange(pkp - before);
+		bondFx(BondFx.CHAIN_FURY);
 	}
 
 	/**
@@ -3900,8 +4123,9 @@ public class BattleMagePlugin extends Plugin
 		{
 			equalArmsStyles.clear();
 			equalArmsLeft = 2;
-			equalArmsReadyMs = now + 15000L;
+			equalArmsReadyMs = now + 12000L;
 			bondSay("Equal Arms: your PKP is frozen for your next 2 attacks.");
+			bondFx(BondFx.EQUAL_ARMS);
 		}
 		return frozen;
 	}
@@ -6060,6 +6284,11 @@ public class BattleMagePlugin extends Plugin
 		{
 			return;
 		}
+		if (kind == BattleMagePartyBlessing.MIX)
+		{
+			mixCleanse(from);
+			return;
+		}
 		final long now = System.currentTimeMillis();
 		lapseIdleImmunityAttacks(now);
 		immunityAttacksExpireMs = now + IMMUNITY_ATTACKS_IDLE_MS;
@@ -6071,18 +6300,147 @@ public class BattleMagePlugin extends Plugin
 			overloadFoodUnlockMs = 0L;
 			criticalUntilMs = 0L;
 			depletedLatch = false;
-			setPkp(0, false);
+			// Guthix's balance: anything that ends an overload or depletion leaves you at half
+			final boolean half = guthixBalance();
+			setPkp(half ? effectiveMax() * 0.5 : 0, false);
 			notePkpChange(pkp - before);
-			depletionImmuneAttacks = Math.max(depletionImmuneAttacks, BLESSING_ATTACKS);
-			text = from + "'s Heal Other: overload and depletion cleared, PKP set to 0, and no depletion for your next "
-				+ BLESSING_ATTACKS + " attacks.";
+			depletionImmuneAttacks = Math.min(depletionImmuneAttacks + BLESSING_ATTACKS, MAX_PREVENTION_STACKS);
+			text = from + "'s Heal Other: overload and depletion cleared, PKP set to " + (half ? "half" : "0")
+				+ ", and no depletion for your next " + BLESSING_ATTACKS + " attacks.";
 		}
 		else
 		{
-			overloadImmuneAttacks = Math.max(overloadImmuneAttacks, BLESSING_ATTACKS);
+			overloadImmuneAttacks = Math.min(overloadImmuneAttacks + BLESSING_ATTACKS, MAX_PREVENTION_STACKS);
 			text = from + "'s Vengeance Other: no overload for your next " + BLESSING_ATTACKS + " attacks.";
 		}
 		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=7f1fff>Battle Mage Mode:</col> " + text, null);
+		// an ally's buff landed: Heal Other rises as embers, Vengeance Other bursts as sparks
+		bondFx(kind == BattleMagePartyBlessing.VENGEANCE ? BondFx.SPEC_EFFECT : BondFx.EFFECT_GAINED);
+	}
+
+	// ============================================================ snowy knight mix
+
+	/** Least time between two Snowy knight mix messages to the party (a dose takes 3 ticks). */
+	private static final long MIX_SEND_GAP_MS = 1_500L;
+	private long mixSentMs;
+
+	private boolean isSnowyKnightMix(int itemId)
+	{
+		final String n = itemName(itemId);
+		return n != null && n.toLowerCase(Locale.ROOT).startsWith("snowy knight mix");
+	}
+
+	/**
+	 * A follower of Saradomin drank a Snowy knight mix: their own overload and depletion are cleared,
+	 * and in a multi-combat area the party is told, so anyone the mix also healed (within 2 tiles) is
+	 * cleared too. Client thread.
+	 */
+	private void snowyKnightMixDrunk()
+	{
+		if (!oath.isSworn() || !rules.isActive() || oath.getFaction() != Faction.SARADOMIN)
+		{
+			return;
+		}
+		mixCleanse(null);
+		final long now = System.currentTimeMillis();
+		if (partySync.inParty() && client.getVarbitValue(VarbitID.MULTIWAY_INDICATOR) == 1
+			&& now - mixSentMs >= MIX_SEND_GAP_MS)
+		{
+			mixSentMs = now;
+			lunarBlessings.sendMix();
+		}
+	}
+
+	/** A jarred Snowy knight (released to heal you), not the mix. */
+	private boolean isSnowyKnight(int itemId)
+	{
+		final String n = itemName(itemId);
+		return n != null && n.equalsIgnoreCase("snowy knight");
+	}
+
+	/** A follower of Saradomin released a Snowy knight: their depletion ends, at 0. Client thread. */
+	private void snowyKnightReleased()
+	{
+		if (!oath.isSworn() || !rules.isActive() || oath.getFaction() != Faction.SARADOMIN || !depletedLatch)
+		{
+			return;
+		}
+		final double before = pkp;
+		depletedLatch = false;
+		setPkp(0, false);
+		notePkpChange(pkp - before);
+		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=7f1fff>Battle Mage Mode:</col> "
+			+ "Your Snowy knight cleared your depletion.", null);
+		bondFx(BondFx.EFFECT_GAINED);
+	}
+
+	/** Is this party member a follower of Saradomin in your group? */
+	private boolean isSaradominMate(long memberId)
+	{
+		for (PartySync.Mate m : partySync.mates())
+		{
+			if (m.memberId == memberId)
+			{
+				return m.loggedIn && m.faction == Faction.SARADOMIN;
+			}
+		}
+		return false;
+	}
+
+	/** Followers of Guthix in your group, you included. */
+	private int guthixInTeam()
+	{
+		int n = oath.isSworn() && oath.getFaction() == Faction.GUTHIX ? 1 : 0;
+		if (partySync.inParty())
+		{
+			for (PartySync.Mate m : partySync.mates())
+			{
+				if (m.loggedIn && m.faction == Faction.GUTHIX)
+				{
+					n++;
+				}
+			}
+		}
+		return n;
+	}
+
+	/**
+	 * A Snowy knight mix healed you (your own, or a follower of Saradomin's beside you; from is null
+	 * for your own): an overload (critical overload included) ends at the full maximum and a
+	 * depletion at 0. A follower of Zamorak only has their depletion cleared. Hidden: a follower of
+	 * Guthix, or anyone in a group with three followers of Guthix, is left at half instead.
+	 */
+	private void mixCleanse(String from)
+	{
+		// Saradomin's mix won't lift a follower of Zamorak's overload (or critical overload): only their depletion
+		final boolean clearOver = overloadActive && oath.getFaction() != Faction.ZAMORAK;
+		if (!clearOver && !depletedLatch)
+		{
+			return;
+		}
+		final String over = criticalOverloadActive() ? "critical overload" : "overload";
+		final String what = clearOver && depletedLatch ? over + " and depletion"
+			: clearOver ? over : "depletion";
+		final boolean half = guthixBalance() || guthixInTeam() >= 3;
+		final double before = pkp;
+		double to = pkp;
+		if (clearOver)
+		{
+			overloadActive = false;
+			overloadFoodUnlockMs = 0L;
+			criticalUntilMs = 0L;
+			to = effectiveMax();
+		}
+		if (depletedLatch)
+		{
+			depletedLatch = false;
+			to = 0;
+		}
+		setPkp(half ? effectiveMax() * 0.5 : to, false);
+		notePkpChange(pkp - before);
+		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=7f1fff>Battle Mage Mode:</col> "
+			+ (from == null ? "Your" : from + "'s") + " Snowy knight mix cleared your " + what + ".", null);
+		bondFx(BondFx.EFFECT_GAINED);
 	}
 
 	// ============================================================ faction-less gear
@@ -6858,7 +7216,7 @@ public class BattleMagePlugin extends Plugin
 		Integer firstSip = firstSipByName.get(tipName);
 		if (firstSip != null)
 		{
-			lines.add("<col=f2b82b>Alcohol: your first sip counts as " + firstSip + " sips while worn</col>");
+			lines.add("<col=f2b82b>Alcohol: your first sip counts as " + firstSip + " sips while worn; sips last half as long unless you wear the full bear set</col>");
 		}
 		Map<String, Object[]> optTip = optionEffectsByName.get(tipName);
 		if (optTip != null)
@@ -7188,6 +7546,7 @@ public class BattleMagePlugin extends Plugin
 			overloadActive = false;
 			overloadFoodUnlockMs = System.currentTimeMillis() + OVERLOAD_FOOD_MS;
 		}
+		ancientAccord();
 		consumeImmunityAttacks();
 	}
 
@@ -7418,12 +7777,12 @@ public class BattleMagePlugin extends Plugin
 			{
 				overloadActive = false;
 				overloadFoodUnlockMs = 0L;
-				pkp = effectiveMax();
+				pkp = guthixBalance() ? effectiveMax() * 0.5 : effectiveMax();
 			}
 			else
 			{
 				depletedLatch = false;
-				pkp = 0;
+				pkp = guthixBalance() ? effectiveMax() * 0.5 : 0;
 			}
 			notePkpChange(pkp - beforeEnd);
 		}
@@ -7441,7 +7800,7 @@ public class BattleMagePlugin extends Plugin
 			}
 			if (fx.overloadImmuneAttacks > 0)
 			{
-				overloadImmuneAttacks = Math.max(overloadImmuneAttacks, fx.overloadImmuneAttacks);
+				overloadImmuneAttacks = Math.min(overloadImmuneAttacks + fx.overloadImmuneAttacks, MAX_PREVENTION_STACKS);
 			}
 			if (fx.depletionImmuneSeconds > 0)
 			{
@@ -7449,7 +7808,7 @@ public class BattleMagePlugin extends Plugin
 			}
 			if (fx.depletionImmuneAttacks > 0)
 			{
-				depletionImmuneAttacks = Math.max(depletionImmuneAttacks, fx.depletionImmuneAttacks);
+				depletionImmuneAttacks = Math.min(depletionImmuneAttacks + fx.depletionImmuneAttacks, MAX_PREVENTION_STACKS);
 			}
 		}
 		// clear an active overload and/or depletion, resetting PKP to 50% of max
@@ -7500,6 +7859,11 @@ public class BattleMagePlugin extends Plugin
 		}
 
 		applyTimedEffects(fx, now);
+		// a PKP effect gained: sparks from a special attack, rising embers from anything else
+		if (fx.any())
+		{
+			bondFx(specActivation ? BondFx.SPEC_EFFECT : BondFx.EFFECT_GAINED);
+		}
 	}
 
 	/**
@@ -7981,15 +8345,33 @@ public class BattleMagePlugin extends Plugin
 		long now = System.currentTimeMillis();
 		lapseIdleImmunityAttacks(now);
 		boolean used = overloadImmuneAttacks > 0 || depletionImmuneAttacks > 0;
-		// Zamorak's Bloodlust: each charge has a 25% chance not to be used
+		// Zamorak's Bloodlust: each charge has a 33% chance not to be used
 		final boolean lust = bonds.active(Faction.ZAMORAK, 1);
-		if (overloadImmuneAttacks > 0 && !(lust && stateSaveRng.nextInt(100) < 25))
+		if (overloadImmuneAttacks > 0)
 		{
-			overloadImmuneAttacks--;
+			if (lust && stateSaveRng.nextInt(100) < 33)
+			{
+				bondFx(BondFx.BLOODLUST);
+				bondFx(BondFx.CHARGE_SAVED);
+				chargeSavedMs[0] = now;
+			}
+			else
+			{
+				overloadImmuneAttacks--;
+			}
 		}
-		if (depletionImmuneAttacks > 0 && !(lust && stateSaveRng.nextInt(100) < 25))
+		if (depletionImmuneAttacks > 0)
 		{
-			depletionImmuneAttacks--;
+			if (lust && stateSaveRng.nextInt(100) < 33)
+			{
+				bondFx(BondFx.BLOODLUST);
+				bondFx(BondFx.CHARGE_SAVED);
+				chargeSavedMs[1] = now;
+			}
+			else
+			{
+				depletionImmuneAttacks--;
+			}
 		}
 		// using one starts the idle clock over for whatever is left
 		if (used)

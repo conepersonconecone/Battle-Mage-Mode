@@ -118,7 +118,7 @@ public class Appearance
 		DEFAULTS.put("curseSpellColor", new Color(0xFF4FD8));
 		DEFAULTS.put("illegalInventoryShade", new Color(0xFFB300));
 		DEFAULTS.put("illegalExemptOutline", new Color(0x39FF14));
-		DEFAULTS.put("auraMode", AuraMode.XRAY);
+		DEFAULTS.put("auraMode", AuraMode.SOUL);
 		DEFAULTS.put("showOwnAura", true);
 		// the in-game style's pieces: off in the HUD profile, on in the in-game one (IN_GAME_DEFAULTS)
 		DEFAULTS.put("selfGlow", false);
@@ -547,7 +547,8 @@ public class Appearance
 		if (s == null)
 		{
 			s = configManager.getConfiguration(BattleMageConfig.GROUP, "pkpStyle", PkpStyle.class);
-			s = s == null ? PkpStyle.HUD : s;
+			// in-game is the default look until the player picks one
+			s = s == null ? PkpStyle.IN_GAME : s;
 			style = s;
 		}
 		return s;
@@ -660,8 +661,9 @@ public class Appearance
 	AuraMode auraMode()
 	{
 		AuraMode m = get("auraMode", config::auraMode);
-		// "None" is no longer a choice on the slider (hiding your aura is a setting now): it reads as X-Ray
-		return m == null || m == AuraMode.NONE ? AuraMode.XRAY : m;
+		// Soul is the default until the player picks one; "None" is no longer a choice on the slider
+		// (hiding your aura is a setting now): it reads as the default too
+		return m == null || m == AuraMode.NONE ? AuraMode.SOUL : m;
 	}
 
 	/**

@@ -348,6 +348,6 @@ public interface BattleMageConfig extends Config
 	@ConfigItem(keyName = "auraMode", name = "auraMode", description = "", hidden = true)
 	default AuraMode auraMode()
 	{
-		return AuraMode.XRAY;
+		return AuraMode.SOUL;
 	}
 }

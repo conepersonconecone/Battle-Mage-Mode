@@ -302,13 +302,14 @@ class PartyBox extends JPanel
 	/** Each god's crest: grey with nobody bonded, lit for a Bond (one dot) or a Pact (two). */
 	private void updateGodRow()
 	{
-		final boolean in = party.inParty();
-		godRow.setVisible(in);
-		if (!in)
+		// the only place bonds are shown: in a party, or alone once your own god's Bond is running
+		final GodBonds.Snapshot s = bonds.get();
+		final boolean show = party.inParty() || s.anyActive();
+		godRow.setVisible(show);
+		if (!show)
 		{
 			return;
 		}
-		final GodBonds.Snapshot s = bonds.get();
 		for (Map.Entry<Faction, JLabel> e : godIcons.entrySet())
 		{
 			final Faction f = e.getKey();
