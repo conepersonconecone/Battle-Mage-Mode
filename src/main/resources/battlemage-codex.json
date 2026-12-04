@@ -110,14 +110,14 @@
         "name": "Liquid adrenaline (2)",
         "delta": 0,
         "effects": [
-          "F75s"
+          "O60s"
         ]
       },
       {
         "name": "Liquid adrenaline (1)",
         "delta": 0,
         "effects": [
-          "F75s"
+          "O60s"
         ]
       },
       {
@@ -154,7 +154,7 @@
         "effects": [
           "CO",
           "CD",
-          "Z16s"
+          "Z8s"
         ]
       },
       {
@@ -163,7 +163,7 @@
         "effects": [
           "CO",
           "CD",
-          "Z16s"
+          "Z8s"
         ]
       },
       {
@@ -171,9 +171,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O50a",
-          "D50a"
+          "G50/480"
         ]
       },
       {
@@ -181,9 +179,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O50a",
-          "D50a"
+          "G50/480"
         ]
       },
       {
@@ -223,9 +219,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -233,9 +227,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -243,9 +235,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -253,9 +243,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -263,9 +251,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -273,9 +259,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -283,9 +267,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -293,9 +275,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -303,9 +283,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -313,9 +291,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -323,9 +299,7 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
@@ -333,94 +307,68 @@
         "delta": 0,
         "effects": [
           "S50/480",
-          "G50/480",
-          "O60a",
-          "D60a"
+          "G50/480"
         ]
       },
       {
         "name": "Xeric's aid (-)(4)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (-)(3)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (-)(2)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (-)(1)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (4)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (3)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (2)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (1)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (+)(4)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (+)(3)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (+)(2)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Xeric's aid (+)(1)",
         "delta": 0,
-        "effects": [
-          "Z10s"
-        ]
+        "effects": []
       },
       {
         "name": "Revitalisation (-)(4)",
@@ -642,96 +590,84 @@
         "name": "Elder (-)(4)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder (-)(3)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder (-)(2)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder (-)(1)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder potion (4)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder potion (3)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder potion (2)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder potion (1)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder (+)(4)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder (+)(3)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder (+)(2)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
         "name": "Elder (+)(1)",
         "delta": -33,
         "effects": [
-          "G50/240",
-          "O20a"
+          "G50/240"
         ]
       },
       {
@@ -739,7 +675,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -747,7 +683,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -755,7 +691,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -763,7 +699,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -771,7 +707,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -779,7 +715,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -787,7 +723,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -795,7 +731,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -803,7 +739,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -811,7 +747,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -819,7 +755,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -827,7 +763,7 @@
         "delta": -33,
         "effects": [
           "G50/240",
-          "O20a"
+          "O10a"
         ]
       },
       {
@@ -835,7 +771,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -843,7 +779,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -851,7 +787,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -859,7 +795,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -867,7 +803,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -875,7 +811,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -883,7 +819,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -891,7 +827,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -899,7 +835,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -907,7 +843,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -915,7 +851,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -923,7 +859,7 @@
         "delta": 33,
         "effects": [
           "S50/240",
-          "D20a"
+          "D10a"
         ]
       },
       {
@@ -1301,7 +1237,8 @@
         "Whisky"
       ],
       "firstSipItems": {
-        "Bear feet": 5
+        "Bear feet": 5,
+        "Bearhead": 5
       }
     },
     "spellCostItems": {
@@ -4962,10 +4899,11 @@
     },
     "cannon": {
       "enforceCannonLevel": true,
-      "maxRangedLevel": 70,
-      "factions": [
-        "Zaros"
-      ],
+      "maxRangedLevel": 75,
+      "factions": [],
+      "factionMaxRangedLevel": {
+        "Zaros": 82
+      },
       "setupActions": [
         "Set-up"
       ],
