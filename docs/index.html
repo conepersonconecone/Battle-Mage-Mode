@@ -31,6 +31,7 @@ p.lede{color:var(--dim)}
 table.bonds{width:100%;border-collapse:collapse;margin:.6em 0 1.2em;font-size:.95em}
 table.bonds th,table.bonds td{border:1px solid var(--line,rgba(127,127,127,.35));padding:.45em .6em;text-align:left;vertical-align:top}
 table.bonds th{color:var(--dim)}
+table.bonds .one{display:block;font-size:.85em;color:var(--dim)}
 a{color:var(--accent)}
 code{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);
   border-radius:4px;padding:1px 5px;white-space:nowrap}
@@ -156,7 +157,7 @@ ul.fxlist li{break-inside:avoid;padding:2px 0}
   <!-- Which build this is. The page ships inside the jar, so a player looking at it has no other
        way to tell a fresh copy from the one their old jar still carries - and "the rulebook is
        stuck on the first version" is indistinguishable from "the rulebook is correct" without it. -->
-  <p class="stamp">Plugin 1.0.0 &middot; codex format 14 &middot; built 2026-11-30
+  <p class="stamp">Plugin 1.0.1 &middot; codex format 14 &middot; built 2026-12-03
     &middot; 1001 items</p>
 </header>
 
@@ -216,30 +217,31 @@ ul.fxlist li{break-inside:avoid;padding:2px 0}
 
 <h3>SPECIAL PKP EFFECTS</h3>
 <p>Some equipment adds a <b>PKP buffer</b> while worn: extra room before Overload or Depletion.</p>
+<p><b>Prevention stacks</b> — overload and depletion prevention charges add together, up to <b>5</b> of each.</p>
 <p>Certain Special attacks, Equipment sets, and Consumables have varying special effects on the PKP System, such as Clearing Failure States, Preventing Failure States, and adjusting PKP costs or gains.</p>
 
 
 <h2 id="cannon">Dwarf Multicannon</h2>
-<p class="lede">Every faction, and the Faction-less, may use the Dwarf Multicannon at any level, except <b>Zaros</b>. For Zaros it is a <b>window</b>, not an unlock: you may place one while your Ranged is under <b>70</b>; at 70 the <code>Set-up</code> option is simply gone from the menu, and you are free to keep it as a souvenir or sell/alch it.</p>
+<p class="lede">The Dwarf Multicannon is a <b>window</b>, not an unlock. Every faction, and the Faction-less, may place one while their Ranged is under <b>75</b>; followers of <b>Zaros</b> may until <b>82</b>. At the limit the <code>Set-up</code> option is simply gone from the menu, and you are free to keep it as a souvenir or sell/alch it.</p>
 
 <h2 id="magearena">Mage Arena</h2>
 <p class="lede">Inside Kolodion's arena, every faction may cast <b>Saradomin Strike</b>, <b>Claws of Guthix</b> and <b>Flames of Zamorak</b> and wield the <b>Saradomin</b>, <b>Guthix</b> and <b>Zamorak staff</b>. While <b>Mage Arena II</b> is in progress and the <b>enchanted symbol</b> is in your inventory, the same spells and staves are allowed anywhere in the Wilderness.</p>
 
 <h2 id="party">Party</h2>
 <p class="lede">Create or join a party from the <b>Party</b> box in the Battle-Mage side panel; you don't need to be logged in. Teammates also playing Battle-Mage Mode see each other's god, PKP status (Overloaded, Depleted and so on), status effects and party pictures, and can cast <b>Heal Other</b> or <b>Vengeance Other</b> on each other to help with PKP.</p>
-<p><b>Party size</b> — up to 7 Battle-Mages per party. The creator leads; if they leave, the longest-standing member takes over.</p>
-<p><b>Linked groups</b> — a leader can link up to 3 parties into an alliance. Linked parties share visuals only; party lists, ready checks and god bonds stay within each party.</p>
+<p><b>Party size</b> — up to 5 Battle-Mages per party. The creator leads; if they leave, the longest-standing member takes over.</p>
+<p><b>Linked groups</b> — a leader can link up to 3 parties into an alliance, for up to 15 Battle-Mages. Linked parties share visuals only; party lists, ready checks and god bonds stay within each party.</p>
 <p><b>Voice chat</b> — the Voice chat button copies your passphrase and opens #how-to-voice on the Battle-Mage Discord, where <code>/room</code> plus the passphrase gives your party a private voice room.</p>
 
 <h3>GOD BONDS</h3>
-<p>Members of the same faction within <b>20 tiles</b> of each other empower the whole nearby party. Two members form a <b>Bond</b>; three or more form a <b>Pact</b>, which keeps the Bond and adds a second effect. Cooldowns are tracked per player.</p>
+<p>A party member sworn to a god within <b>20 tiles</b> empowers the whole nearby party. One member forms a <b>Pact</b>; two or more form a <b>Bond</b>, which keeps the Pact and adds a second effect. <b>Saradomin</b> gives both the Pact and the Bond from a single follower. Playing alone, outside a party, you still get your own god's Pact. Active bonds show as crests in the Party box, and with the X-Ray aura each one flashes its own effect on your ring when it fires. Cooldowns are tracked per player.</p>
 <table class="bonds">
-<thead><tr><th>God</th><th>Bond (2)</th><th>Pact (3+)</th></tr></thead>
+<thead><tr><th>God</th><th>Pact (1)</th><th>Bond (2+)</th></tr></thead>
 <tbody>
-<tr><td>Saradomin</td><td><b>Shield of Faith</b> — your first depletion is prevented. 15 s cooldown.</td><td><b>Sanctuary</b> — when a teammate depletes, every other nearby member gains a depletion-prevention charge.</td></tr>
-<tr><td>Guthix</td><td><b>Equilibrium</b> — every 10 s, PKP drifts 5% toward 50%.</td><td><b>Equal Arms</b> — land magic, ranged and melee attacks in a row and your next 2 attacks don't change PKP. 15 s cooldown.</td></tr>
-<tr><td>Zamorak</td><td><b>Bloodlust</b> — each spell has a 25% chance to cost no PKP.</td><td><b>Chain Fury</b> — when a teammate overloads, you lose 25 PKP; this can't deplete you. 10 s cooldown.</td></tr>
-<tr><td>Zaros</td><td><b>Ancient Accord</b> — if every nearby member casts within 4 s, PKP freezes for 4 s. 12 s cooldown.</td><td><b>Empty Lord's Will</b> — ranged attacks have a 25% chance to gain no PKP; Ancient spells cost 25% less.</td></tr>
+<tr><td>Saradomin <span class="one">✦ <i>Pact and Bond from just 1 follower</i></span></td><td><b>Shield of Faith</b> — your first depletion is prevented. 12 s cooldown.</td><td><b>Sanctuary</b> — when a teammate depletes, everyone else's next spell can't deplete them.</td></tr>
+<tr><td>Guthix</td><td><b>Equilibrium</b> — every 6 s, PKP drifts 15% toward 50%, 25% with 2 Guthix followers, or 33% with 3. Teammates not sworn to Guthix only share it within 7 tiles of a Guthix follower, and must be within 7 tiles of each one that counts.</td><td><b>Equal Arms</b> — land magic, ranged and melee attacks in a row and your next 2 attacks don't change PKP. 12 s cooldown.</td></tr>
+<tr><td>Zamorak</td><td><b>Bloodlust</b> — an overload has a 25% chance not to happen, and overload and depletion prevention have a 33% chance not to use a charge.</td><td><b>Chain Fury</b> — when a teammate overloads, everyone else loses 33 PKP; this can't deplete them. 12 s cooldown. Teammates not sworn to Zamorak are only hit within 6 tiles of them.</td></tr>
+<tr><td>Zaros</td><td><b>Ancient Accord</b> — cast 3 times in a row (no melee or ranged between) and your PKP freezes for 4 s. 12 s cooldown.</td><td><b>Empty Lord's Will</b> — ranged attacks have a 25% chance to gain no PKP; Ancient spells cost 25% less.</td></tr>
 </tbody>
 </table>
 
