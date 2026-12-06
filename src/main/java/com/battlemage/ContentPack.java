@@ -602,11 +602,6 @@ public class ContentPack
 		public List<Integer> curseCastAnimationIds = new ArrayList<>();
 		public List<Integer> selfCastAnimationIds = new ArrayList<>();
 		public List<Integer> sitAnimationIds = new ArrayList<>();
-		/**
-		 * Special-attack animations, for the record only: specs are paid by the energy drop with the
-		 * weapon equipped, never by animation. Nothing reads this list for PKP.
-		 */
-		public List<Integer> specialAnimationIds = new ArrayList<>();
 	}
 
 	/**
@@ -696,7 +691,6 @@ public class ContentPack
 		public List<String> blockedWeapons = new ArrayList<>();
 
 		public List<String> weaponExceptions = new ArrayList<>();
-		public int weaponExceptionDefaultPkp = 50;
 		public Map<String, Integer> pkpWeapons = new LinkedHashMap<>();
 	}
 
