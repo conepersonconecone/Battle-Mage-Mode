@@ -1031,8 +1031,10 @@
       },
       {
         "name": "Cabbage",
-        "delta": 1,
-        "effects": []
+        "delta": 0,
+        "effects": [
+          "R25"
+        ]
       },
       {
         "name": "Stew",
@@ -1423,11 +1425,11 @@
         "spotanim": 353
       },
       "Ring of shadows": {
-        "chance": 75,
+        "chance": 50,
         "spotanim": 383
       },
       "Ring of shadows (uncharged)": {
-        "chance": 75,
+        "chance": 50,
         "spotanim": 383
       },
       "Rada's blessing 1": {
@@ -3209,25 +3211,25 @@
     },
     "wornBonuses": {
       "Fighter torso": {
-        "meleeGain": 10,
+        "meleeGain": -10,
         "blockGain": 0,
         "regenPercent": 100,
         "restorePercent": 100
       },
       "Fighter torso (l)": {
-        "meleeGain": 10,
+        "meleeGain": -10,
         "blockGain": 0,
         "regenPercent": 100,
         "restorePercent": 100
       },
       "Fighter torso (or)": {
-        "meleeGain": 10,
+        "meleeGain": -10,
         "blockGain": 0,
         "regenPercent": 100,
         "restorePercent": 100
       },
       "Fighter torso (l)(or)": {
-        "meleeGain": 10,
+        "meleeGain": -10,
         "blockGain": 0,
         "regenPercent": 100,
         "restorePercent": 100
@@ -3829,7 +3831,7 @@
       },
       {
         "name": "Rosewood Blowpipe",
-        "delta": 66,
+        "delta": 33,
         "effects": [
           "O1a"
         ]
@@ -3843,7 +3845,7 @@
       },
       {
         "name": "Tonalztics of Ralos",
-        "delta": 66,
+        "delta": 33,
         "effects": [
           "O2a"
         ]
@@ -3950,14 +3952,14 @@
       },
       {
         "name": "Osmumten's fang",
-        "delta": 33,
+        "delta": -33,
         "effects": [
           "F9s"
         ]
       },
       {
         "name": "Osmumten's fang (or)",
-        "delta": 33,
+        "delta": -33,
         "effects": [
           "F12s"
         ]
@@ -4039,7 +4041,7 @@
       },
       {
         "name": "Dragon Halberd",
-        "delta": 66,
+        "delta": 33,
         "effects": []
       },
       {
@@ -4379,7 +4381,7 @@
       },
       {
         "name": "Scorching Bow",
-        "delta": 66,
+        "delta": 33,
         "effects": [
           "O2a"
         ]
@@ -4492,7 +4494,7 @@
       },
       {
         "name": "Dragon crossbow",
-        "delta": 66,
+        "delta": 33,
         "effects": [
           "O2a"
         ]
@@ -4507,12 +4509,12 @@
       },
       {
         "name": "Light ballista",
-        "delta": 75,
+        "delta": 65,
         "effects": []
       },
       {
         "name": "Heavy ballista",
-        "delta": 100,
+        "delta": 75,
         "effects": []
       },
       {
@@ -4793,7 +4795,20 @@
         11423,
         11430,
         711,
-        1166
+        1166,
+        1162,
+        727,
+        1167,
+        7855,
+        11431,
+        1978,
+        1979,
+        724,
+        708,
+        1576,
+        13828,
+        13829,
+        13830
       ],
       "curseCastAnimationIds": [
         710,
@@ -4804,7 +4819,22 @@
         1164,
         1165,
         1168,
-        1169
+        1169,
+        716,
+        717,
+        718,
+        728,
+        729,
+        1819,
+        1820,
+        7754,
+        10093,
+        10413,
+        11424,
+        11425,
+        11426,
+        11427,
+        11428
       ],
       "selfCastAnimationIds": [
         811,
@@ -5281,7 +5311,18 @@
           "Steel full helm",
           "Mithril full helm",
           "Adamant full helm",
-          "Rune full helm"
+          "Rune full helm",
+          "Void mage helm (or)",
+          "Void mage helm (l)(or)",
+          "Void melee helm (or)",
+          "Void melee helm (l)(or)",
+          "Void ranger helm",
+          "Void ranger helm (or)",
+          "Void ranger helm (l)(or)",
+          "Void knight gloves",
+          "Void knight gloves (l)",
+          "Void knight gloves (or)",
+          "Void knight gloves (l)(or)"
         ]
       },
       "weapons": {
@@ -5796,7 +5837,22 @@
         "overchargeItems": [
           "Wizard's mind bomb",
           "Barrelchest Anchor",
-          "Saradomin godsword"
+          "Saradomin godsword",
+          "Magic Shortbow",
+          "Magic shortbow (i)",
+          "Magic Longbow",
+          "Magic composite bow",
+          "Crimson Kisten",
+          "Accursed sceptre",
+          "Accursed sceptre (u)",
+          "Sunspear",
+          "Dragon Hasta",
+          "Dragon Hasta(p)",
+          "Dragon Hasta(p+)",
+          "Dragon Hasta(p++)",
+          "Dragon Hasta(kp)",
+          "Abyssal Whip",
+          "Abyssal Tentacle"
         ]
       },
       "pacifist": {
@@ -5893,7 +5949,18 @@
           "Elite void top (l)",
           "Elite void robe (l)",
           "Inquisitor's hauberk",
-          "Armadyl chainskirt"
+          "Armadyl chainskirt",
+          "Void mage helm (or)",
+          "Void mage helm (l)(or)",
+          "Void melee helm (or)",
+          "Void melee helm (l)(or)",
+          "Void ranger helm",
+          "Void ranger helm (or)",
+          "Void ranger helm (l)(or)",
+          "Void knight gloves",
+          "Void knight gloves (l)",
+          "Void knight gloves (or)",
+          "Void knight gloves (l)(or)"
         ],
         "shields": [
           "Adamant Kiteshield (Guthix)",
@@ -6659,7 +6726,22 @@
         "overchargeItems": [
           "Wizard's mind bomb",
           "Barrelchest Anchor",
-          "Saradomin godsword"
+          "Saradomin godsword",
+          "Magic Shortbow",
+          "Magic shortbow (i)",
+          "Magic Longbow",
+          "Magic composite bow",
+          "Crimson Kisten",
+          "Accursed sceptre",
+          "Accursed sceptre (u)",
+          "Sunspear",
+          "Dragon Hasta",
+          "Dragon Hasta(p)",
+          "Dragon Hasta(p+)",
+          "Dragon Hasta(p++)",
+          "Dragon Hasta(kp)",
+          "Abyssal Whip",
+          "Abyssal Tentacle"
         ]
       },
       "pacifist": {
@@ -7055,7 +7137,18 @@
           "Adamant full helm",
           "Rune full helm",
           "Zorya's tome",
-          "Zorya's tome (uncharged)"
+          "Zorya's tome (uncharged)",
+          "Void mage helm (or)",
+          "Void mage helm (l)(or)",
+          "Void melee helm (or)",
+          "Void melee helm (l)(or)",
+          "Void ranger helm",
+          "Void ranger helm (or)",
+          "Void ranger helm (l)(or)",
+          "Void knight gloves",
+          "Void knight gloves (l)",
+          "Void knight gloves (or)",
+          "Void knight gloves (l)(or)"
         ]
       },
       "weapons": {
@@ -7583,7 +7676,22 @@
         "overchargeItems": [
           "Wizard's mind bomb",
           "Barrelchest Anchor",
-          "Saradomin godsword"
+          "Saradomin godsword",
+          "Magic Shortbow",
+          "Magic shortbow (i)",
+          "Magic Longbow",
+          "Magic composite bow",
+          "Crimson Kisten",
+          "Accursed sceptre",
+          "Accursed sceptre (u)",
+          "Sunspear",
+          "Dragon Hasta",
+          "Dragon Hasta(p)",
+          "Dragon Hasta(p+)",
+          "Dragon Hasta(p++)",
+          "Dragon Hasta(kp)",
+          "Abyssal Whip",
+          "Abyssal Tentacle"
         ]
       },
       "pacifist": {
@@ -7953,7 +8061,18 @@
           "Steel full helm",
           "Mithril full helm",
           "Adamant full helm",
-          "Rune full helm"
+          "Rune full helm",
+          "Void mage helm (or)",
+          "Void mage helm (l)(or)",
+          "Void melee helm (or)",
+          "Void melee helm (l)(or)",
+          "Void ranger helm",
+          "Void ranger helm (or)",
+          "Void ranger helm (l)(or)",
+          "Void knight gloves",
+          "Void knight gloves (l)",
+          "Void knight gloves (or)",
+          "Void knight gloves (l)(or)"
         ]
       },
       "weapons": {
@@ -8453,7 +8572,22 @@
         "overchargeItems": [
           "Wizard's mind bomb",
           "Barrelchest Anchor",
-          "Saradomin godsword"
+          "Saradomin godsword",
+          "Magic Shortbow",
+          "Magic shortbow (i)",
+          "Magic Longbow",
+          "Magic composite bow",
+          "Crimson Kisten",
+          "Accursed sceptre",
+          "Accursed sceptre (u)",
+          "Sunspear",
+          "Dragon Hasta",
+          "Dragon Hasta(p)",
+          "Dragon Hasta(p+)",
+          "Dragon Hasta(p++)",
+          "Dragon Hasta(kp)",
+          "Abyssal Whip",
+          "Abyssal Tentacle"
         ]
       },
       "pacifist": {
@@ -8488,7 +8622,23 @@
           "Black full helm",
           "Mithril full helm",
           "Adamant full helm",
-          "Rune full helm"
+          "Rune full helm",
+          "Void mage helm",
+          "Void mage helm (l)",
+          "Void mage helm (or)",
+          "Void mage helm (l)(or)",
+          "Void melee helm",
+          "Void melee helm (l)",
+          "Void melee helm (or)",
+          "Void melee helm (l)(or)",
+          "Void ranger helm",
+          "Void ranger helm (l)",
+          "Void ranger helm (or)",
+          "Void ranger helm (l)(or)",
+          "Void knight gloves",
+          "Void knight gloves (l)",
+          "Void knight gloves (or)",
+          "Void knight gloves (l)(or)"
         ]
       },
       "weapons": {
@@ -8651,7 +8801,22 @@
         "overchargeItems": [
           "Wizard's mind bomb",
           "Barrelchest Anchor",
-          "Saradomin godsword"
+          "Saradomin godsword",
+          "Magic Shortbow",
+          "Magic shortbow (i)",
+          "Magic Longbow",
+          "Magic composite bow",
+          "Crimson Kisten",
+          "Accursed sceptre",
+          "Accursed sceptre (u)",
+          "Sunspear",
+          "Dragon Hasta",
+          "Dragon Hasta(p)",
+          "Dragon Hasta(p+)",
+          "Dragon Hasta(p++)",
+          "Dragon Hasta(kp)",
+          "Abyssal Whip",
+          "Abyssal Tentacle"
         ]
       },
       "pacifist": {

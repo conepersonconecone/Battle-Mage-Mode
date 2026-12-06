@@ -1,0 +1,73 @@
+# Every combat spell the plugin recognises, one per line (any spellbook).
+# Charge is listed for recognition but is a self-cast buff, not a combat spell.
+Wind Strike
+Wind Bolt
+Wind Blast
+Wind Wave
+Wind Surge
+Water Strike
+Water Bolt
+Water Blast
+Water Wave
+Water Surge
+Earth Strike
+Earth Bolt
+Earth Blast
+Earth Wave
+Earth Surge
+Fire Strike
+Fire Bolt
+Fire Blast
+Fire Wave
+Fire Surge
+Crumble Undead
+Iban Blast
+Magic Dart
+Slayer Dart
+Saradomin Strike
+Claws of Guthix
+Flames of Zamorak
+Charge
+Smoke Rush
+Smoke Burst
+Smoke Blitz
+Smoke Barrage
+Shadow Rush
+Shadow Burst
+Shadow Blitz
+Shadow Barrage
+Blood Rush
+Blood Burst
+Blood Blitz
+Blood Barrage
+Ice Rush
+Ice Burst
+Ice Blitz
+Ice Barrage
+Ghostly Grasp
+Skeletal Grasp
+Undead Grasp
+Inferior Demonbane
+Superior Demonbane
+Dark Demonbane
+Resurrect 
+Confuse
+Weaken
+Curse
+Vulnerability
+Enfeeble
+Stun
+Bind
+Snare
+Entangle
+Teleport Block
+Tele Block
+Resurrect Lesser Ghost
+Resurrect Lesser Skeleton
+Resurrect Lesser Zombie
+Resurrect Superior Ghost
+Resurrect Superior Skeleton
+Resurrect Superior Zombie
+Resurrect Greater Ghost
+Resurrect Greater Skeleton
+Resurrect Greater Zombie
