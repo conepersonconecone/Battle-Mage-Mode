@@ -25,9 +25,9 @@ class CombatGate
 	static final int WARN_FROM = 85;
 
 	static final String START_NOTICE = "You must be Combat Level " + START_MAX_COMBAT
-		+ " or lower to begin Battle-Mage Mode.";
+		+ Txt.t("q4q");
 	static final String CHANGE_NOTICE = "You must be Combat Level " + (LOCK_COMBAT - 1)
-		+ " or lower to change factions.";
+		+ Txt.t("q4r");
 	static final String DENOUNCE_TIP = "(Must be below Combat LVL " + LOCK_COMBAT + ")";
 
 	private final Oath oath;
@@ -98,7 +98,7 @@ class CombatGate
 
 	static String warning(int level)
 	{
-		return "You are now Combat Level " + level + ". At Combat Level " + LOCK_COMBAT
-			+ " you can no longer denounce your faction.";
+		return Txt.t("q4s") + level + Txt.t("q4t") + LOCK_COMBAT
+			+ Txt.t("q4u");
 	}
 }

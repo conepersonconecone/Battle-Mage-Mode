@@ -1,6 +1,7 @@
 package com.battlemage;
 
 import net.runelite.client.party.messages.PartyMemberMessage;
+import net.runelite.api.coords.WorldPoint;
 
 /**
  * A party member died: teammates show their death card. (Members not playing Battle Mage Mode are
@@ -19,7 +20,7 @@ public class BattleMagePartyDeath extends PartyMemberMessage
 	{
 	}
 
-	BattleMagePartyDeath(net.runelite.api.coords.WorldPoint at)
+	BattleMagePartyDeath(WorldPoint at)
 	{
 		if (at != null)
 		{

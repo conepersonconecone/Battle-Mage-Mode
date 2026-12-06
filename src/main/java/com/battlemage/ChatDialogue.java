@@ -277,7 +277,7 @@ class ChatDialogue
 			body.setYTextAlignment(WidgetTextAlignment.CENTER);
 			body.revalidate();
 
-			Widget cont = textIn(c, side, CONTINUE_COLOR, "Click here to continue");
+			Widget cont = textIn(c, side, CONTINUE_COLOR, Txt.t("q4p"));
 			cont.setYPositionMode(WidgetPositionMode.ABSOLUTE_BOTTOM);
 			cont.setOriginalY(8);
 			cont.setOriginalHeight(18);
@@ -299,7 +299,7 @@ class ChatDialogue
 			body.setOriginalHeight(8 + 30);
 			body.revalidate();
 
-			Widget cont = plainText(c, CONTINUE_COLOR, "Click here to continue");
+			Widget cont = plainText(c, CONTINUE_COLOR, Txt.t("q4p"));
 			cont.setYPositionMode(WidgetPositionMode.ABSOLUTE_BOTTOM);
 			cont.setOriginalY(8);
 			cont.setOriginalHeight(18);

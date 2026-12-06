@@ -28,6 +28,26 @@ import net.runelite.client.party.events.UserJoin;
 import net.runelite.client.party.events.UserPart;
 import net.runelite.client.party.messages.PartyData;
 import net.runelite.client.party.messages.UserSync;
+import java.io.UnsupportedEncodingException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Random;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.ScriptID;
+import net.runelite.api.Skill;
+import net.runelite.api.events.ActorDeath;
+import net.runelite.api.gameval.VarClientID;
+import net.runelite.api.vars.InputType;
+import net.runelite.client.util.Text;
 
 /**
  * Battle Mage Mode's side of RuneLite's party. Creating, joining and leaving from the side panel
@@ -99,7 +119,7 @@ class PartySync
 	private final DeathSignposts signposts;
 	private final Appearance look;
 	/** Plays an oath ordination on a party member (set by the plugin, which owns the effects). */
-	private volatile java.util.function.BiConsumer<Player, Faction> onOrdain = (p, f) -> { };
+	private volatile BiConsumer<Player, Faction> onOrdain = (p, f) -> { };
 	private final Oath oath;
 	/** Your party picture needs sending: you joined, someone joined, or you changed it. */
 	private volatile boolean avatarDirty = true;
@@ -107,7 +127,7 @@ class PartySync
 	/** Full member data for the side panel's member views, by member id. */
 	private final Map<Long, PartyPlayer> players = new ConcurrentHashMap<>();
 	/** Members whose banner's name line needs rebuilding on the next panel refresh. */
-	private final java.util.Set<Long> rebuild = ConcurrentHashMap.newKeySet();
+	private final Set<Long> rebuild = ConcurrentHashMap.newKeySet();
 	/** Your own prayers' unlocked and usable state, read from the game. */
 	private Prayers localPrayers;
 	private BattleMagePartyExtras lastExtras;
@@ -301,7 +321,7 @@ class PartySync
 	{
 		try
 		{
-			final byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(
+			final byte[] h = MessageDigest.getInstance("SHA-256").digest(
 				("bmm-group|" + passphrase).getBytes("UTF-8"));
 			final StringBuilder sb = new StringBuilder();
 			for (int i = 0; i < 5; i++)
@@ -310,7 +330,7 @@ class PartySync
 			}
 			return sb.toString();
 		}
-		catch (java.security.NoSuchAlgorithmException | java.io.UnsupportedEncodingException ex)
+		catch (NoSuchAlgorithmException | UnsupportedEncodingException ex)
 		{
 			return Integer.toHexString(passphrase.hashCode());
 		}
@@ -346,7 +366,7 @@ class PartySync
 	/** How many groups share the party (1 when it isn't an alliance). */
 	int groupCount()
 	{
-		final java.util.Set<String> groups = new java.util.HashSet<>();
+		final Set<String> groups = new HashSet<>();
 		if (myGroup != null)
 		{
 			groups.add(myGroup);
@@ -429,7 +449,7 @@ class PartySync
 		linkPending = p;
 		configManager.setConfiguration(BattleMageConfig.GROUP, LAST_KEY, p);
 		party.changeParty(p);
-		say("Your group's leader moved the group to another party.");
+		say(Txt.t("q6y"));
 	}
 
 	/**
@@ -465,12 +485,12 @@ class PartySync
 		}
 		if (before >= MAX_PARTY)
 		{
-			say("That party is full: Battle Mage parties hold " + MAX_PARTY + " players at most.");
+			say(Txt.t("q6z") + MAX_PARTY + " players at most.");
 			leave();
 			return true;
 		}
 		// an alliance holds MAX_GROUPS groups: the group that arrived last goes back out
-		final Map<String, Long> firstIn = new java.util.HashMap<>();
+		final Map<String, Long> firstIn = new HashMap<>();
 		for (Map.Entry<Long, BattleMagePartyUpdate> e : received.entrySet())
 		{
 			final BattleMagePartyUpdate u = e.getValue();
@@ -497,7 +517,7 @@ class PartySync
 			}
 			if (earlier >= MAX_GROUPS)
 			{
-				say("That alliance is full: " + MAX_GROUPS + " linked groups at most.");
+				say(Txt.t("q70") + MAX_GROUPS + Txt.t("q71"));
 				leave();
 				return true;
 			}
@@ -722,7 +742,7 @@ class PartySync
 			}
 			final PartyPlayer p = players.computeIfAbsent(id, k -> new PartyPlayer(m));
 			final boolean knewHp = p.hasStats();
-			final int hpBefore = p.getSkillBoostedLevel(net.runelite.api.Skill.HITPOINTS);
+			final int hpBefore = p.getSkillBoostedLevel(Skill.HITPOINTS);
 			if (p.update(m, itemManager))
 			{
 				rebuild.add(id);
@@ -730,7 +750,7 @@ class PartySync
 			// a teammate not playing Battle Mage Mode: their hitpoints hitting 0 means they died (Battle
 			// Mages announce their own deaths, so they aren't counted twice)
 			final PartyMember me = party.getLocalMember();
-			if (knewHp && hpBefore > 0 && p.getSkillBoostedLevel(net.runelite.api.Skill.HITPOINTS) == 0
+			if (knewHp && hpBefore > 0 && p.getSkillBoostedLevel(Skill.HITPOINTS) == 0
 				&& (me == null || me.getMemberId() != id) && !received.containsKey(id))
 			{
 				final String name = p.getUsername() != null ? p.getUsername() : m.getDisplayName();
@@ -746,7 +766,7 @@ class PartySync
 
 	/** You died: a signpost on your tile, while in a party, and the party is told. */
 	@Subscribe
-	public void onActorDeath(net.runelite.api.events.ActorDeath e)
+	public void onActorDeath(ActorDeath e)
 	{
 		if (e.getActor() == client.getLocalPlayer())
 		{
@@ -755,7 +775,7 @@ class PartySync
 	}
 
 	/**
-	 * You died (or a test build pretended you did): a signpost drops onto your tile, and the party is
+	 * You died: a signpost drops onto your tile, and the party is
 	 * told so theirs do the same. Only while in a party. Client thread.
 	 */
 	void announceOwnDeath()
@@ -773,22 +793,16 @@ class PartySync
 		party.send(new BattleMagePartyDeath(at));
 	}
 
-	/** Test builds: pretend you died (your signpost, and the party's), from any thread. */
-	void testDeath()
-	{
-		clientThread.invoke(this::announceOwnDeath);
-	}
-
 	private Player findPlayer(String name)
 	{
 		if (name == null)
 		{
 			return null;
 		}
-		final String want = net.runelite.client.util.Text.standardize(name);
+		final String want = Text.standardize(name);
 		for (Player p : client.getPlayers())
 		{
-			if (p != null && p.getName() != null && net.runelite.client.util.Text.standardize(p.getName()).equals(want))
+			if (p != null && p.getName() != null && Text.standardize(p.getName()).equals(want))
 			{
 				return p;
 			}
@@ -975,7 +989,7 @@ class PartySync
 		{
 			s = "https://" + s;
 		}
-		final java.util.regex.Matcher m = java.util.regex.Pattern
+		final Matcher m = Pattern
 			.compile("^https://(?:www\\.)?(discord\\.gg/|discord(?:app)?\\.com/invite/)([A-Za-z0-9-]{2,32})/?$")
 			.matcher(s);
 		return m.matches() ? "https://discord.gg/" + m.group(2) : null;
@@ -1000,8 +1014,8 @@ class PartySync
 	private volatile long readyStartMs;
 	private volatile long readyEndMs;
 	private volatile boolean readyReported;
-	private final Map<Long, Boolean> readyAnswers = new java.util.concurrent.ConcurrentHashMap<>();
-	private final java.util.Random random = new java.security.SecureRandom();
+	private final Map<Long, Boolean> readyAnswers = new ConcurrentHashMap<>();
+	private final Random random = new SecureRandom();
 
 	/** Whether a ready check is open (still taking answers). */
 	boolean readyCheckOpen()
@@ -1052,7 +1066,7 @@ class PartySync
 		openReadyCheck(id);
 		readyAnswers.put(me.getMemberId(), true);   // asking counts as ready
 		party.send(new BattleMagePartyReady(BattleMagePartyReady.ASK, id, true));
-		say("Ready check sent. Answers show on the party cards.");
+		say(Txt.t("q72"));
 		onChange.run();
 	}
 
@@ -1104,7 +1118,7 @@ class PartySync
 			}
 			openReadyCheck(e.id);
 			readyAnswers.put(e.getMemberId(), true);
-			say(nameOf(e.getMemberId()) + " started a ready check: answer Ready or Not ready in the Battle Mage side panel.");
+			say(nameOf(e.getMemberId()) + Txt.t("q73"));
 			onChange.run();
 		}
 		else if (e.k == BattleMagePartyReady.ANSWER && e.id == readyId && readyCheckOpen())
@@ -1170,14 +1184,14 @@ class PartySync
 		}
 		if (notReady.isEmpty() && silent.isEmpty())
 		{
-			say("Ready check: <col=00ff00>everyone is ready!</col>");
+			say(Txt.t("q74"));
 		}
 		else
 		{
 			final StringBuilder b = new StringBuilder("Ready check:");
 			if (!notReady.isEmpty())
 			{
-				b.append(" <col=ff3030>not ready: ").append(String.join(", ", notReady)).append("</col>");
+				b.append(Txt.t("q75")).append(String.join(", ", notReady)).append("</col>");
 			}
 			if (!silent.isEmpty())
 			{
@@ -1191,8 +1205,8 @@ class PartySync
 	/** A Battle Mage Mode line in the game chat. Any thread. */
 	void say(String text)
 	{
-		clientThread.invoke(() -> client.addChatMessage(net.runelite.api.ChatMessageType.GAMEMESSAGE, "",
-			"<col=7f1fff>Battle Mage Mode:</col> " + text, null));
+		clientThread.invoke(() -> client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
+			Txt.t("q1l") + text, null));
 	}
 
 	@Subscribe
@@ -1210,12 +1224,12 @@ class PartySync
 		{
 			final Player local = client.getLocalPlayer();
 			if (local == null || local.getName() == null
-				|| !net.runelite.client.util.Text.standardize(local.getName()).equals(net.runelite.client.util.Text.standardize(e.o)))
+				|| !Text.standardize(local.getName()).equals(Text.standardize(e.o)))
 			{
 				return;
 			}
 			final long now = System.currentTimeMillis();
-			final java.util.Deque<Long> recent = respectsHeard.computeIfAbsent(e.getMemberId(), k -> new java.util.ArrayDeque<>());
+			final Deque<Long> recent = respectsHeard.computeIfAbsent(e.getMemberId(), k -> new ArrayDeque<>());
 			while (!recent.isEmpty() && now - recent.peekFirst() > 60_000L)
 			{
 				recent.removeFirst();
@@ -1232,7 +1246,7 @@ class PartySync
 	/** Ten a signpost, with room for a second signpost in the same minute. */
 	private static final int RESPECTS_PER_MINUTE = 20;
 	private final RespectsOverlay respects;
-	private final Map<Long, java.util.Deque<Long>> respectsHeard = new java.util.concurrent.ConcurrentHashMap<>();
+	private final Map<Long, Deque<Long>> respectsHeard = new ConcurrentHashMap<>();
 
 	@Subscribe
 	public void onBattleMagePartyChat(BattleMagePartyChat e)
@@ -1281,9 +1295,9 @@ class PartySync
 
 	/** Lines a second accepted from the whole party at once. */
 	private static final int PARTY_CHAT_PER_SECOND = 6;
-	private final java.util.ArrayDeque<Long> chatWindow = new java.util.ArrayDeque<>();
+	private final ArrayDeque<Long> chatWindow = new ArrayDeque<>();
 	/** Members whose chat is ignored, until you leave the party. */
-	private final java.util.Set<Long> muted = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	private final Set<Long> muted = ConcurrentHashMap.newKeySet();
 
 	/**
 	 * A sender's name for the chat log. Anyone can claim any name, so a name that someone else in the
@@ -1292,14 +1306,14 @@ class PartySync
 	private String chatName(long memberId)
 	{
 		final String name = nameOf(memberId);
-		final String key = net.runelite.client.util.Text.standardize(name);
+		final String key = Text.standardize(name);
 		final Player local = client.getLocalPlayer();
 		boolean clash = local != null && local.getName() != null
-			&& net.runelite.client.util.Text.standardize(local.getName()).equals(key);
+			&& Text.standardize(local.getName()).equals(key);
 		for (Map.Entry<Long, BattleMagePartyUpdate> other : received.entrySet())
 		{
 			if (other.getKey() != memberId && other.getValue().n != null
-				&& net.runelite.client.util.Text.standardize(other.getValue().n).equals(key))
+				&& Text.standardize(other.getValue().n).equals(key))
 			{
 				clash = true;
 			}
@@ -1310,10 +1324,10 @@ class PartySync
 	/** Mutes (or unmutes) a party member's chat, by the name shown in the log. True if one matched. */
 	boolean toggleMute(String shownName)
 	{
-		final String key = net.runelite.client.util.Text.standardize(shownName.replace(" (?)", ""));
+		final String key = Text.standardize(shownName.replace(" (?)", ""));
 		for (Map.Entry<Long, BattleMagePartyUpdate> m : received.entrySet())
 		{
-			if (m.getValue().n != null && net.runelite.client.util.Text.standardize(m.getValue().n).equals(key))
+			if (m.getValue().n != null && Text.standardize(m.getValue().n).equals(key))
 			{
 				if (!muted.remove(m.getKey()))
 				{
@@ -1335,7 +1349,7 @@ class PartySync
 	/** The shortest gap between two chat lines from one member (and from you), in milliseconds. */
 	private static final long CHAT_GAP_MS = 1000L;
 	private final PartyChat chat = new PartyChat();
-	private final Map<Long, Long> chatHeard = new java.util.concurrent.ConcurrentHashMap<>();
+	private final Map<Long, Long> chatHeard = new ConcurrentHashMap<>();
 	private volatile long chatSentMs;
 
 	PartyChat chat()
@@ -1377,16 +1391,16 @@ class PartySync
 			{
 				return;
 			}
-			final int mode = client.getVarcIntValue(net.runelite.api.gameval.VarClientID.MESLAYERMODE);
-			if (mode == net.runelite.api.vars.InputType.PRIVATE_MESSAGE.getType())
+			final int mode = client.getVarcIntValue(VarClientID.MESLAYERMODE);
+			if (mode == InputType.PRIVATE_MESSAGE.getType())
 			{
-				client.setVarcStrValue(net.runelite.api.gameval.VarClientID.MESLAYERINPUT, text);
-				client.runScript(net.runelite.api.ScriptID.CHAT_TEXT_INPUT_REBUILD, "");
+				client.setVarcStrValue(VarClientID.MESLAYERINPUT, text);
+				client.runScript(ScriptID.CHAT_TEXT_INPUT_REBUILD, "");
 			}
 			else
 			{
-				client.setVarcStrValue(net.runelite.api.gameval.VarClientID.CHATINPUT, text);
-				client.runScript(net.runelite.api.ScriptID.CHAT_PROMPT_INIT);
+				client.setVarcStrValue(VarClientID.CHATINPUT, text);
+				client.runScript(ScriptID.CHAT_PROMPT_INIT);
 			}
 		});
 	}
@@ -1421,7 +1435,7 @@ class PartySync
 	// ------------------------------------------------------------------ oath ordinations
 
 	/** The plugin's way of playing an ordination on a party member. */
-	void setOnOrdain(java.util.function.BiConsumer<Player, Faction> r)
+	void setOnOrdain(BiConsumer<Player, Faction> r)
 	{
 		onOrdain = r == null ? (p, f) -> { } : r;
 	}
@@ -1592,7 +1606,7 @@ class PartySync
 			// your group's leader moved the group: same group, same leader, chat and voice link
 			linkPending = null;
 			rememberGroup(pass);
-			chat.add(null, "Your group moved to a new party", true);
+			chat.add(null, Txt.t("q76"), true);
 			return;
 		}
 		linkPending = null;
@@ -1699,12 +1713,12 @@ class PartySync
 	Map<String, Mate> matesByName()
 	{
 		// linked groups too: they see each other's visuals
-		Map<String, Mate> out = new java.util.HashMap<>();
+		Map<String, Mate> out = new HashMap<>();
 		for (Mate m : everyone())
 		{
 			if (!m.self && m.battleMage && m.loggedIn && m.name != null)
 			{
-				out.put(net.runelite.client.util.Text.standardize(m.name), m);
+				out.put(Text.standardize(m.name), m);
 			}
 		}
 		return out;

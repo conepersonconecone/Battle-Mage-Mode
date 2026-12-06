@@ -18,9 +18,9 @@ enum BondFx
 	EMPTY_LORDS_WILL(new Color(90, 40, 140)),
 
 	// in your faction's colour (null here): saves and gained effects
-	/** An overload or depletion averted: motes orbit the ring, then fly off. */
+	/** An overload or depletion averted: motes orbit the ring, then fly off, in that state's colour. */
 	AVERTED(null),
-	/** A prevention charge kept: a shield arc cracks into falling shards. */
+	/** A prevention charge kept: a shield arc cracks into falling shards, in that charge's colour. */
 	CHARGE_SAVED(null),
 	/** A PKP effect gained from a consumable or an ally's spell: embers rise from the ring. */
 	EFFECT_GAINED(null),
@@ -42,11 +42,19 @@ enum BondFx
 	{
 		final BondFx fx;
 		final long atMs;
+		/** A colour for just this one (a saved charge in its own overload/depletion colour), or null. */
+		final Color colour;
 
 		Fired(BondFx fx, long atMs)
 		{
+			this(fx, atMs, null);
+		}
+
+		Fired(BondFx fx, long atMs, Color colour)
+		{
 			this.fx = fx;
 			this.atMs = atMs;
+			this.colour = colour;
 		}
 	}
 }

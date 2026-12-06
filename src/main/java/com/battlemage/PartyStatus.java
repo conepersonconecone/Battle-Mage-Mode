@@ -44,7 +44,7 @@ final class PartyStatus
 		final List<Badge> out = new ArrayList<>();
 		if (has(state, BattleMagePartyUpdate.CRITICAL))
 		{
-			out.add(new Badge("Critical", "CRIT", look.criticalColor(), "CRITICAL OVERLOAD: blowing up soon"));
+			out.add(new Badge("Critical", "CRIT", look.criticalColor(), Txt.t("q6w")));
 		}
 		else if (has(state, BattleMagePartyUpdate.OVERLOADED))
 		{
@@ -56,7 +56,7 @@ final class PartyStatus
 		}
 		if (has(state, BattleMagePartyUpdate.BARRED_GEAR))
 		{
-			out.add(new Badge("Illegal gear", "ILL", ILLEGAL, "Wearing gear their faction doesn't allow: can't cast or attack"));
+			out.add(new Badge("Illegal gear", "ILL", ILLEGAL, Txt.t("q6x")));
 		}
 		return out;
 	}

@@ -18,6 +18,7 @@ import net.runelite.api.Player;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.api.Point;
 
 /**
  * A speech bubble over your own head that pops in, floats a little and fades away: shown when you put
@@ -60,7 +61,7 @@ class BaldBubbleOverlay extends Overlay
 			return null;
 		}
 		final Player me = client.getLocalPlayer();
-		final net.runelite.api.Point head = me == null ? null
+		final Point head = me == null ? null
 			: me.getCanvasTextLocation(g, "", me.getLogicalHeight() + 40);
 		if (head == null)
 		{

@@ -22,6 +22,18 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.OverlayPriority;
 import net.runelite.client.util.Text;
+import java.awt.AlphaComposite;
+import java.awt.Composite;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * The X-Ray aura: a glowing ring on the ground under your character, in your god's colour. It is
@@ -90,7 +102,7 @@ class FactionAuraOverlay extends Overlay
 		long now = System.currentTimeMillis();
 		Player me = client.getLocalPlayer();
 		Faction faction = oath.getFaction();
-		final java.util.Set<Player> clashing = clashing(me, faction);
+		final Set<Player> clashing = clashing(me, faction);
 		if (me != null && faction != null && look.shownAura() == AuraMode.XRAY)
 		{
 			auraFaded(g, () -> drawAura(g, me, faction, plane, now, true, clashing.contains(me)));
@@ -112,12 +124,12 @@ class FactionAuraOverlay extends Overlay
 		{
 			return null;
 		}
-		java.util.Map<String, PartySync.Mate> mates = party.matesByName();
+		Map<String, PartySync.Mate> mates = party.matesByName();
 		if (mates.isEmpty())
 		{
 			return null;
 		}
-		final boolean mineToo = look.inGameStyle() && look.effectParticles() && look.shownAura() == AuraMode.XRAY;
+		final boolean mineToo = look.effectParticles() && look.shownAura() == AuraMode.XRAY;
 		for (Player p : client.getPlayers())
 		{
 			if (p == null || p == me || p.getName() == null)
@@ -128,7 +140,7 @@ class FactionAuraOverlay extends Overlay
 			if (m != null && m.aura == AuraMode.XRAY && m.faction != null)
 			{
 				auraFaded(g, () -> drawAura(g, p, m.faction, plane, now, false, clashing.contains(p)));
-				// their positive effects' particles, when you and they both use the in-game style and X-Ray
+				// their positive effects' particles, when you and they both have particles on and X-Ray
 				if (mineToo && m.has(BattleMagePartyUpdate.IN_GAME))
 				{
 					drawParticles(g, p, plane, now, mateEffects(m));
@@ -143,14 +155,14 @@ class FactionAuraOverlay extends Overlay
 	 * of each other (you included): their rings warp between red and blue to show they're pulling at
 	 * each other (a Zamorakian that close holds back Saradomin's Pact).
 	 */
-	private java.util.Set<Player> clashing(Player me, Faction mine)
+	private Set<Player> clashing(Player me, Faction mine)
 	{
-		final java.util.Set<Player> out = new java.util.HashSet<>();
+		final Set<Player> out = new HashSet<>();
 		if (me == null || !party.inParty())
 		{
 			return out;
 		}
-		final java.util.Map<String, Faction> group = new java.util.HashMap<>();
+		final Map<String, Faction> group = new HashMap<>();
 		for (PartySync.Mate m : party.mates())
 		{
 			if (m.name != null && (m.faction == Faction.SARADOMIN || m.faction == Faction.ZAMORAK))
@@ -158,8 +170,8 @@ class FactionAuraOverlay extends Overlay
 				group.put(Text.standardize(m.name), m.faction);
 			}
 		}
-		final java.util.List<Player> sara = new java.util.ArrayList<>();
-		final java.util.List<Player> zam = new java.util.ArrayList<>();
+		final List<Player> sara = new ArrayList<>();
+		final List<Player> zam = new ArrayList<>();
 		if (mine == Faction.SARADOMIN)
 		{
 			sara.add(me);
@@ -218,11 +230,11 @@ class FactionAuraOverlay extends Overlay
 		}
 		final double t = Math.min(1.0, Math.max(0.0, (now - f.atMs) / (double) BondFx.LIFE_MS));
 		final int a = (int) (235 * (1 - t) * (1 - t) + 20 * (1 - t));
-		final Color c = f.fx.colour != null ? f.fx.colour : godColour;
+		final Color c = f.colour != null ? f.colour : f.fx.colour != null ? f.fx.colour : godColour;
 		final Object oldAa = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		final java.awt.Composite oldComp = g.getComposite();
-		g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, FX_OPACITY));
+		final Composite oldComp = g.getComposite();
+		g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, FX_OPACITY));
 		switch (f.fx)
 		{
 			case SHIELD_OF_FAITH:
@@ -504,8 +516,8 @@ class FactionAuraOverlay extends Overlay
 	/** Runs one aura drawing at {@link #AURA_OPACITY}. */
 	private static void auraFaded(Graphics2D g, Runnable draw)
 	{
-		final java.awt.Composite old = g.getComposite();
-		g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, AURA_OPACITY));
+		final Composite old = g.getComposite();
+		g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, AURA_OPACITY));
 		try
 		{
 			draw.run();
@@ -755,9 +767,9 @@ class FactionAuraOverlay extends Overlay
 	}
 
 	/** Your own effects right now (the appearance editor's sample shows some of each). */
-	private java.util.Set<Fx> ownEffects()
+	private Set<Fx> ownEffects()
 	{
-		final java.util.EnumSet<Fx> out = java.util.EnumSet.noneOf(Fx.class);
+		final EnumSet<Fx> out = EnumSet.noneOf(Fx.class);
 		for (BattleMagePlugin.ActiveEffect fx : plugin.activeEffects())
 		{
 			if (fx.pending)
@@ -789,7 +801,7 @@ class FactionAuraOverlay extends Overlay
 		return out;
 	}
 
-	static void addScales(java.util.Set<Fx> out, double gain, double spend)
+	static void addScales(Set<Fx> out, double gain, double spend)
 	{
 		if (gain > 1.0)
 		{
@@ -810,9 +822,9 @@ class FactionAuraOverlay extends Overlay
 	}
 
 	/** A teammate's effects, from what they share. */
-	private static java.util.Set<Fx> mateEffects(PartySync.Mate m)
+	private static Set<Fx> mateEffects(PartySync.Mate m)
 	{
-		final java.util.EnumSet<Fx> out = java.util.EnumSet.noneOf(Fx.class);
+		final EnumSet<Fx> out = EnumSet.noneOf(Fx.class);
 		if (m.has(BattleMagePartyUpdate.FX_FREEZE))
 		{
 			out.add(Fx.FREEZE);
@@ -850,7 +862,7 @@ class FactionAuraOverlay extends Overlay
 	private static final Color EMBER = new Color(170, 70, 30);
 	private static final Color BLOOD = new Color(150, 18, 24);
 
-	private void drawParticles(Graphics2D g, Player who, int plane, long now, java.util.Set<Fx> effects)
+	private void drawParticles(Graphics2D g, Player who, int plane, long now, Set<Fx> effects)
 	{
 		LocalPoint at = who.getLocalLocation();
 		if (at == null || effects.isEmpty())
@@ -946,10 +958,10 @@ class FactionAuraOverlay extends Overlay
 			case FREEZE:
 				g.setStroke(new BasicStroke(1.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 				g.setColor(alpha(Color.WHITE, a));
-				g.draw(new java.awt.geom.Line2D.Double(x - 2, y, x + 2, y));
-				g.draw(new java.awt.geom.Line2D.Double(x, y - 2, x, y + 2));
+				g.draw(new Line2D.Double(x - 2, y, x + 2, y));
+				g.draw(new Line2D.Double(x, y - 2, x, y + 2));
 				g.setColor(alpha(plugin.effectColor(BattleMagePlugin.EffectKind.FREEZE), a / 2));
-				g.fill(new java.awt.geom.Ellipse2D.Double(x - 2, y - 2, 4, 4));
+				g.fill(new Ellipse2D.Double(x - 2, y - 2, 4, 4));
 				break;
 			case OVERLOAD_PROOF:
 				glowDot(g, look.overloadColor(), x, y, a);
@@ -963,9 +975,9 @@ class FactionAuraOverlay extends Overlay
 			case GAIN_MORE:
 				// a bright streak pointing where it's going (inward), with a hot core
 				g.setColor(alpha(SIPHON, a / 3));
-				g.fill(new java.awt.geom.Ellipse2D.Double(x - 3.2, y - 3.2, 6.4, 6.4));
+				g.fill(new Ellipse2D.Double(x - 3.2, y - 3.2, 6.4, 6.4));
 				g.setColor(alpha(Color.WHITE, a));
-				g.fill(new java.awt.geom.Ellipse2D.Double(x - 1.35, y - 1.35, 2.7, 2.7));
+				g.fill(new Ellipse2D.Double(x - 1.35, y - 1.35, 2.7, 2.7));
 				break;
 			case GAIN_LESS:
 			{
@@ -997,15 +1009,15 @@ class FactionAuraOverlay extends Overlay
 	private static void glowDot(Graphics2D g, Color c, double x, double y, int a)
 	{
 		g.setColor(alpha(c, a / 3));
-		g.fill(new java.awt.geom.Ellipse2D.Double(x - 2.65, y - 2.65, 5.3, 5.3));
+		g.fill(new Ellipse2D.Double(x - 2.65, y - 2.65, 5.3, 5.3));
 		g.setColor(alpha(c.brighter(), a));
-		g.fill(new java.awt.geom.Ellipse2D.Double(x - 1.35, y - 1.35, 2.7, 2.7));
+		g.fill(new Ellipse2D.Double(x - 1.35, y - 1.35, 2.7, 2.7));
 	}
 
 	/** A small ragged triangle-ish shard, turning with {@code step}: the gritty effects' particle. */
 	private static Shape shard(double x, double y, double r, int i, long step)
 	{
-		final java.awt.geom.Path2D.Double p = new java.awt.geom.Path2D.Double();
+		final Path2D.Double p = new Path2D.Double();
 		final double turn = (i * 1.7 + step * 0.9) % (2 * Math.PI);
 		for (int k = 0; k < 4; k++)
 		{

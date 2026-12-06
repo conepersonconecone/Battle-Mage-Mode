@@ -14,6 +14,12 @@ import net.runelite.api.widgets.Widget;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
+import java.awt.Stroke;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.util.Random;
+import net.runelite.api.Player;
+import net.runelite.api.Point;
 
 /**
  * Inventory restriction visuals.
@@ -134,7 +140,7 @@ class OffLimitItemOverlay extends Overlay
 		}
 		double life = 1.0 - age / (double) SPARKLE_MS;
 		Color c = side > 0 ? look.barColorFull() : look.barColorLow();
-		java.util.Random r = new java.util.Random(start * 17 + age / 90);
+		Random r = new Random(start * 17 + age / 90);
 		for (int k = 0; k < 3; k++)
 		{
 			double phase = Math.sin((age / 90.0) + k * 2.1);
@@ -172,7 +178,7 @@ class OffLimitItemOverlay extends Overlay
 		// a release the worn amulet made on its own leaves from the player; one made by hand from the amulet
 		double sx;
 		double sy;
-		net.runelite.api.Point from = plugin.zapFromPlayer() ? playerPoint(g) : null;
+		Point from = plugin.zapFromPlayer() ? playerPoint(g) : null;
 		if (from != null)
 		{
 			sx = from.getX();
@@ -191,19 +197,19 @@ class OffLimitItemOverlay extends Overlay
 		Color c = side > 0 ? look.barColorFull() : look.barColorLow();
 		double ex = bar.x + bar.width * (side > 0 ? 0.75 : 0.25);
 		double ey = bar.getCenterY();
-		java.awt.Stroke old = g.getStroke();
+		Stroke old = g.getStroke();
 
 		if (age < ZAP_MS)
 		{
 			double life = 1.0 - age / (double) ZAP_MS;
-			java.util.Random r = new java.util.Random(start * 13 + age / 40);
-			java.util.List<double[]> pts = new ArrayList<>();
+			Random r = new Random(start * 13 + age / 40);
+			List<double[]> pts = new ArrayList<>();
 			pts.add(new double[]{sx, sy});
 			pts.add(new double[]{ex, ey});
 			double spread = Math.hypot(ex - sx, ey - sy) / 6.0;
 			for (int pass = 0; pass < 5; pass++)
 			{
-				java.util.List<double[]> next = new ArrayList<>();
+				List<double[]> next = new ArrayList<>();
 				for (int i = 0; i < pts.size() - 1; i++)
 				{
 					double[] p0 = pts.get(i);
@@ -217,7 +223,7 @@ class OffLimitItemOverlay extends Overlay
 				pts = next;
 				spread /= 2;
 			}
-			java.awt.geom.Path2D.Double path = new java.awt.geom.Path2D.Double();
+			Path2D.Double path = new Path2D.Double();
 			path.moveTo(pts.get(0)[0], pts.get(0)[1]);
 			for (int i = 1; i < pts.size(); i++)
 			{
@@ -238,7 +244,7 @@ class OffLimitItemOverlay extends Overlay
 		// sparks thrown from where the bolt hits
 		double t = age / 1000.0;
 		double life = 1.0 - age / (double) ZAP_SPARK_MS;
-		java.util.Random r = new java.util.Random(start);
+		Random r = new Random(start);
 		for (int k = 0; k < 16; k++)
 		{
 			double ang = r.nextDouble() * Math.PI * 2;
@@ -249,15 +255,15 @@ class OffLimitItemOverlay extends Overlay
 			g.setColor(new Color(
 				k % 3 == 0 ? 255 : c.getRed(), k % 3 == 0 ? 255 : c.getGreen(), k % 3 == 0 ? 255 : c.getBlue(),
 				Math.max(0, Math.min(255, (int) Math.round(255 * life)))));
-			g.fill(new java.awt.geom.Ellipse2D.Double(px - d / 2, py - d / 2, d, d));
+			g.fill(new Ellipse2D.Double(px - d / 2, py - d / 2, d, d));
 		}
 		g.setStroke(old);
 	}
 
 	/** The middle of the player's character on screen, or null when it is not drawn. */
-	private net.runelite.api.Point playerPoint(Graphics2D g)
+	private Point playerPoint(Graphics2D g)
 	{
-		net.runelite.api.Player me = client.getLocalPlayer();
+		Player me = client.getLocalPlayer();
 		if (me == null)
 		{
 			return null;

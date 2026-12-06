@@ -15,6 +15,7 @@ import net.runelite.api.RuneLiteObject;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.callback.Hooks;
+import java.util.Locale;
 
 /**
  * Dying beside Brutus without a Cowbell amulet: Brutus turns into a ring of Demonic Brutuses that
@@ -74,7 +75,7 @@ class DemonicBrutus
 			return false;
 		}
 		String name = npc.getName();
-		return name != null && name.toLowerCase(java.util.Locale.ROOT).contains("brutus");
+		return name != null && name.toLowerCase(Locale.ROOT).contains("brutus");
 	}
 
 	boolean playing()

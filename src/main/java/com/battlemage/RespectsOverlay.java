@@ -47,7 +47,7 @@ class RespectsOverlay extends Overlay
 	/** Someone paid their respects. Any thread. */
 	synchronized void add(String who)
 	{
-		texts.add(who + " paid their respects");
+		texts.add(who + Txt.t("q77"));
 		times.add(new long[]{System.currentTimeMillis()});
 		while (texts.size() > MAX)
 		{

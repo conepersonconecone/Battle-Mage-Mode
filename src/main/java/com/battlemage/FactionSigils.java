@@ -69,7 +69,7 @@ final class FactionSigils
 			}
 			catch (IOException | RuntimeException e)
 			{
-				log.warn("Could not read the {} sigil; showing the ring only", faction, e);
+				log.warn(Txt.t("q4y"), faction, e);
 			}
 		}
 		ART.put(faction, loaded);

@@ -15,6 +15,13 @@ import javax.inject.Inject;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
+import java.awt.Rectangle;
+import java.awt.Stroke;
+import java.awt.geom.Point2D;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import net.runelite.api.MenuAction;
 
 /**
  * The horizontal PKP bar. A normal movable overlay - drag it so it sits just above the chat box.
@@ -43,10 +50,10 @@ class PkpBarOverlay extends Overlay
 	private static final String TARGET = "PKP bar";
 
 	/** Where the bar is on screen right now, or null while it isn't showing. */
-	java.awt.Rectangle shownBounds()
+	Rectangle shownBounds()
 	{
-		final java.awt.Rectangle b = getBounds();
-		return shown && b != null && b.width > 0 ? new java.awt.Rectangle(b) : null;
+		final Rectangle b = getBounds();
+		return shown && b != null && b.width > 0 ? new Rectangle(b) : null;
 	}
 
 	/**
@@ -74,7 +81,7 @@ class PkpBarOverlay extends Overlay
 			}
 			final boolean r = (corner & 1) != 0;
 			final boolean b = (corner & 2) != 0;
-			addMenuEntry(net.runelite.api.MenuAction.RUNELITE_OVERLAY, "PKP numbers " + names[corner], TARGET, e ->
+			addMenuEntry(MenuAction.RUNELITE_OVERLAY, "PKP numbers " + names[corner], TARGET, e ->
 			{
 				look.setNow("pkpBarPopupsRight", r);
 				look.setNow("pkpBarPopupsBelow", b);
@@ -105,8 +112,8 @@ class PkpBarOverlay extends Overlay
 		double reach = Math.max(6, w * spill);
 		int count = 2 + (int) Math.round(spill / 0.25 * 6);
 		Color c = side > 0 ? look.barColorFull() : look.barColorLow();
-		java.util.Random r = new java.util.Random(start * 5 + 1);
-		java.awt.Stroke old = g.getStroke();
+		Random r = new Random(start * 5 + 1);
+		Stroke old = g.getStroke();
 		for (int k = 0; k < count; k++)
 		{
 			double in = reach * r.nextDouble();
@@ -349,7 +356,7 @@ class PkpBarOverlay extends Overlay
 		}
 		// only effects that are actually locking the bar get a border segment; an armed-but-not-started
 		// freeze shows on its timer badge alone, since it is not restricting the bar yet
-		final java.util.List<BattleMagePlugin.ActiveEffect> fx = new java.util.ArrayList<>();
+		final List<BattleMagePlugin.ActiveEffect> fx = new ArrayList<>();
 		for (BattleMagePlugin.ActiveEffect e : plugin.activeEffects())
 		{
 			if (!e.pending)
@@ -410,7 +417,7 @@ class PkpBarOverlay extends Overlay
 			return;
 		}
 		long now = System.currentTimeMillis();
-		java.awt.Stroke oldStroke = g.getStroke();
+		Stroke oldStroke = g.getStroke();
 		Color base = moon.base;
 		Color glow = moon.glow;
 		float ring = thick + 2f;
@@ -433,7 +440,7 @@ class PkpBarOverlay extends Overlay
 				g.drawRoundRect(-1, -1, w + 2, h + 2, 9, 9);
 				// the diamond ring: a bright bead orbiting the border every 6 seconds
 				double t = (now % 6000L) / 6000.0;
-				java.awt.geom.Point2D.Double p = perimeterPoint(w, h, t);
+				Point2D.Double p = perimeterPoint(w, h, t);
 				for (int r = 7; r >= 2; r--)
 				{
 					g.setColor(alpha(glow, 40 + (7 - r) * 30));
@@ -512,25 +519,25 @@ class PkpBarOverlay extends Overlay
 	}
 
 	/** The point a fraction {@code t} of the way round the bar's border, clockwise from top left. */
-	private static java.awt.geom.Point2D.Double perimeterPoint(int w, int h, double t)
+	private static Point2D.Double perimeterPoint(int w, int h, double t)
 	{
 		double d = t * 2 * (w + h);
 		if (d < w)
 		{
-			return new java.awt.geom.Point2D.Double(d, 0);
+			return new Point2D.Double(d, 0);
 		}
 		d -= w;
 		if (d < h)
 		{
-			return new java.awt.geom.Point2D.Double(w, d);
+			return new Point2D.Double(w, d);
 		}
 		d -= h;
 		if (d < w)
 		{
-			return new java.awt.geom.Point2D.Double(w - d, h);
+			return new Point2D.Double(w - d, h);
 		}
 		d -= w;
-		return new java.awt.geom.Point2D.Double(0, h - d);
+		return new Point2D.Double(0, h - d);
 	}
 
 	private static Color alpha(Color c, int a)

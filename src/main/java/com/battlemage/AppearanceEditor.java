@@ -20,6 +20,9 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
+import java.awt.Insets;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 
 /**
  * The side panel's appearance menu: every visual setting, previewed on screen as it changes, and
@@ -74,14 +77,13 @@ class AppearanceEditor extends JPanel
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setAlignmentX(Component.LEFT_ALIGNMENT);
 
-		JLabel title = new JLabel("Customize appearance");
+		JLabel title = new JLabel(Txt.t("q0"));
 		title.setFont(FontManager.getRunescapeBoldFont());
 		title.setForeground(Color.WHITE);
 		title.setAlignmentX(Component.LEFT_ALIGNMENT);
 		add(title);
-		add(note("Changes show on screen straight away. Nothing is saved until you press Apply."));
-		add(note("Editing the " + look.pkpStyle().label() + " PKP style's settings. Each PKP style keeps its own;"
-			+ " switch styles on the side panel."));
+		add(note(Txt.t("q1")));
+		add(note("Editing the " + look.pkpStyle().label() + Txt.t("q2")));
 		add(Box.createVerticalStrut(6));
 		add(buttons());
 
@@ -95,7 +97,7 @@ class AppearanceEditor extends JPanel
 			addHudSections();
 		}
 		add(Box.createVerticalStrut(8));
-		JLabel shared = new JLabel("Shared by both PKP styles");
+		JLabel shared = new JLabel(Txt.t("q3"));
 		shared.setFont(FontManager.getRunescapeBoldFont());
 		shared.setForeground(Color.WHITE);
 		shared.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -104,7 +106,7 @@ class AppearanceEditor extends JPanel
 
 		add(Box.createVerticalStrut(10));
 		add(buttons());
-		JButton defaults = smallButton("Reset all to defaults");
+		JButton defaults = smallButton(Txt.t("q4"));
 		defaults.addActionListener(e ->
 		{
 			look.resetDraftToDefaults();
@@ -119,11 +121,11 @@ class AppearanceEditor extends JPanel
 	/** The HUD style's own settings: the PKP bar and the effect badges. */
 	private void addHudSections()
 	{
-		add(section("PKP bar (HUD style)"));
+		add(section(Txt.t("q5")));
 		Runnable bar = () -> sample(Appearance.Sample.NONE, -1, false, false);
 		add(check("Show PKP bar", "showBar", look.showBar(), bar));
 		add(text("Bar label", "barLabel", look.barLabel(), bar));
-		add(check("Show numbers (off = percentages)", "showPkpValue", look.showPkpValue(), bar));
+		add(check(Txt.t("q6"), "showPkpValue", look.showPkpValue(), bar));
 		add(slider("Width", "barWidth", 80, 1000, look.barWidth(), v -> v + " px", bar));
 		add(slider("Height", "barHeight", 10, 80, look.barHeight(), v -> v + " px", bar));
 		add(slider("Border", "barBorderThickness", 1, 8, look.barBorderThickness(), v -> v + " px", bar));
@@ -131,66 +133,69 @@ class AppearanceEditor extends JPanel
 		add(check("Pulse", "barPulse", look.barPulse(), bar));
 		add(check("Cost ticks", "showCostTicks", look.showCostTicks(), bar));
 		add(check("Cowbell sparkle", "barExhaust", look.barExhaust(), bar));
-		add(note("In a PKP state the bar names it (OVERLOADED, DEPLETED, CRITICAL OVERLOAD)."));
+		add(note(Txt.t("q7")));
 
-		add(section("Effect badges (HUD style)"));
+		add(section(Txt.t("q8")));
 		Runnable fx = () -> sample(Appearance.Sample.NONE, -1, false, true);
-		add(check("Show effect timers", "showEffectTimers", look.showEffectTimers(), fx));
+		add(check(Txt.t("q9"), "showEffectTimers", look.showEffectTimers(), fx));
 		add(slider("Badge size", "effectIconSize", 20, 96, look.effectIconSize(), v -> v + " px", fx));
-		add(check("Effects on bar border", "effectBorderEnabled", look.effectBorderEnabled(), fx));
+		add(check(Txt.t("qa"), "effectBorderEnabled", look.effectBorderEnabled(), fx));
+		add(check(Txt.t("qb"), "effectParticles", look.effectParticles(), fx));
+		add(note(Txt.t("qc")));
 	}
 
 	/** The in-game style's own settings: the orb, your character's glow and words, the particles. */
 	private void addInGameSections()
 	{
-		add(section("PKP orb (in-game style)"));
-		add(check("PKP orb by the minimap", "pkpOrb", look.pkpOrb(), () -> sample(Appearance.Sample.NONE, 0.6, false, false)));
-		add(note("Alt-drag the orb to move it; Shift + right-click it to flip, resize, or change how the PKP numbers scroll. In a PKP state its rim glows in that state's colour."));
+		add(section(Txt.t("qd")));
+		add(check(Txt.t("qe"), "pkpOrb", look.pkpOrb(), () -> sample(Appearance.Sample.NONE, 0.6, false, false)));
+		add(note(Txt.t("qf")));
 
-		add(section("Your character (in-game style)"));
-		Runnable state = () -> pickState(stateSample);
-		add(check("Glow on your character", "selfGlow", look.selfGlow(), state));
-		add(check("Floating state text", "floatTextEnabled", look.floatTextEnabled(), state));
-		add(slider("Floating text size", "floatTextScalePercent", 50, 300, look.floatTextScalePercent(), v -> v + "%", state));
-		add(slider("Floating text duration", "floatTextSeconds", 1, 6, look.floatTextSeconds(), v -> v + " s", state));
-		add(slider("Floating text rise", "floatTextRise", 0, 200, look.floatTextRise(), v -> v + " px", state));
-
-		add(section("Positive effects (in-game style)"));
+		add(section(Txt.t("qg")));
 		Runnable fx = () -> sample(Appearance.Sample.NONE, -1, false, true);
-		add(check("Effect particles round your aura", "effectParticles", look.effectParticles(), fx));
+		add(check(Txt.t("qb"), "effectParticles", look.effectParticles(), fx));
 		add(slider("Badge size", "effectIconSize", 20, 96, look.effectIconSize(), v -> v + " px", fx));
-		add(note("Particles need the X-Ray aura; with the Soul aura (or your aura hidden) the effects show as badges instead."));
+		add(note(Txt.t("qh")));
 	}
 
 	/** Everything both PKP styles use. */
 	private void addSharedSections()
 	{
+		// your character's glow and the state words over it: every PKP style and every aura
+		add(section("Your character"));
+		Runnable state = () -> pickState(stateSample);
+		add(check(Txt.t("qi"), "selfGlow", look.selfGlow(), state));
+		add(check(Txt.t("qj"), "floatTextEnabled", look.floatTextEnabled(), state));
+		add(slider(Txt.t("qk"), "floatTextScalePercent", 50, 300, look.floatTextScalePercent(), v -> v + "%", state));
+		add(slider(Txt.t("ql"), "floatTextSeconds", 1, 6, look.floatTextSeconds(), v -> v + " s", state));
+		add(slider(Txt.t("qm"), "floatTextRise", 0, 200, look.floatTextRise(), v -> v + " px", state));
+
 		add(section("PKP colours"));
 		add(colour("Full colour", "barColorFull", look.barColorFull(), () -> sample(Appearance.Sample.NONE, 1.0, false, false)));
 		add(colour("Low colour", "barColorLow", look.barColorLow(), () -> sample(Appearance.Sample.NONE, 0.12, false, false)));
 		add(colour("Overcharge colour", "overchargeColor", look.overchargeColor(), () -> sample(Appearance.Sample.NONE, 1.0, true, false)));
 
 		add(section("PKP states"));
-		add(note("Pick a state to preview it."));
+		add(note(Txt.t("qn")));
 		add(stateButtons());
 		add(Box.createVerticalStrut(4));
 		Runnable dep = () -> pickState(Appearance.Sample.DEPLETED);
 		Runnable over = () -> pickState(Appearance.Sample.OVERLOAD);
 		Runnable crit = () -> pickState(Appearance.Sample.CRITICAL);
 		add(colour("Depleted colour", "depletedColor", look.depletedColor(), dep));
-		add(check("Grey wash while depleted", "desaturateScreen", look.desaturateScreen(), dep));
-		add(slider("Grey wash strength", "desaturationStrength", 0, 255, look.desaturationStrength(),
+		add(check(Txt.t("qo"), "desaturateScreen", look.desaturateScreen(), dep));
+		add(slider(Txt.t("qp"), "desaturationStrength", 0, 255, look.desaturationStrength(),
 			v -> Math.round(v * 100 / 255.0) + "%", dep));
 		add(colour("Overload colour", "overloadColor", look.overloadColor(), over));
-		add(colour("Critical overload colour", "criticalColor", look.criticalColor(), crit));
+		add(colour(Txt.t("qq"), "criticalColor", look.criticalColor(), crit));
 
 		add(section("Auras"));
-		add(note("Which aura (X-Ray or Soul) is picked on the side panel."));
+		add(note(Txt.t("qr")));
 		Runnable aura = () -> sample(Appearance.Sample.NONE, -1, false, false);
 		add(check("Show your aura", "showOwnAura", look.showOwnAura(), aura));
-		add(check("Show party members' auras", "partyAuras", look.partyAuras(), aura));
+		add(check(Txt.t("qs"), "partyAuras", look.partyAuras(), aura));
 
-		add(section("Cast & level-up cards"));
+		add(section(Txt.t("qt")));
 		Runnable combatCard = () ->
 		{
 			sample(Appearance.Sample.NONE, -1, false, false);
@@ -202,23 +207,23 @@ class AppearanceEditor extends JPanel
 			sample(Appearance.Sample.NONE, -1, false, false);
 			previews.castCard(PsiAction.MELEE);
 		}));
-		add(colour("Combat spell colour", "combatSpellColor", look.combatSpellColor(), combatCard));
-		add(colour("Curse spell colour", "curseSpellColor", look.curseSpellColor(), () ->
+		add(colour(Txt.t("qu"), "combatSpellColor", look.combatSpellColor(), combatCard));
+		add(colour(Txt.t("qv"), "curseSpellColor", look.curseSpellColor(), () ->
 		{
 			sample(Appearance.Sample.NONE, -1, false, false);
 			previews.castCard(PsiAction.CURSE);
 		}));
 		add(sliderPreviewOnRelease("Cast cards across", "castCardsX", 0, 100, look.castCardsX(), v -> v + "%", combatCard));
 		add(sliderPreviewOnRelease("Cast cards down", "castCardsY", 0, 100, look.castCardsY(), v -> v + "%", combatCard));
-		add(note("Cast cards must be on for the colour samples to show."));
+		add(note(Txt.t("qw")));
 		Runnable levelCard = () ->
 		{
 			sample(Appearance.Sample.NONE, -1, false, false);
 			previews.levelUp();
 		};
-		add(check("Show level-up cards", "levelUpCards", look.levelUpCards(), levelCard));
-		add(sliderPreviewOnRelease("Level-up card across", "levelCardX", 0, 100, look.levelCardX(), v -> v + "%", levelCard));
-		add(sliderPreviewOnRelease("Level-up card down", "levelCardY", 0, 100, look.levelCardY(), v -> v + "%", levelCard));
+		add(check(Txt.t("qx"), "levelUpCards", look.levelUpCards(), levelCard));
+		add(sliderPreviewOnRelease(Txt.t("qy"), "levelCardX", 0, 100, look.levelCardX(), v -> v + "%", levelCard));
+		add(sliderPreviewOnRelease(Txt.t("qz"), "levelCardY", 0, 100, look.levelCardY(), v -> v + "%", levelCard));
 
 		add(section("Popups & tooltips"));
 		Runnable pop = () ->
@@ -228,17 +233,18 @@ class AppearanceEditor extends JPanel
 		};
 		Runnable none = () -> sample(Appearance.Sample.NONE, -1, false, false);
 		add(check("PKP change popups", "pkpPopupsEnabled", look.pkpPopupsEnabled(), pop));
+		add(check(Txt.t("q10"), "exactIndicators", look.exactIndicators(), pop));
 		add(sliderPreviewOnRelease("Popup duration", "pkpPopupSeconds", 1, 10, look.pkpPopupSeconds(), v -> v + " s", pop));
-		add(check("Inventory tooltips", "inventoryTooltips", look.inventoryTooltips(), none));
-		add(check("Spellbook tooltips", "spellTooltips", look.spellTooltips(), none));
+		add(check(Txt.t("q11"), "inventoryTooltips", look.inventoryTooltips(), none));
+		add(check(Txt.t("q12"), "spellTooltips", look.spellTooltips(), none));
 
 		add(section("Party"));
-		add(check("Party PKP status in game", "partyHeadBars", look.partyHeadBars(), none));
-		add(check("Death signposts for party members", "partyDeathCards", look.partyDeathCards(), none));
-		add(check("Show party members' pictures", "partyPictures", look.partyPictures(), none));
-		add(check("Open members' details by default", "partyExpand", look.partyExpand(), none));
-		add(check("Show members' worlds", "partyWorlds", look.partyWorlds(), none));
-		add(check("Virtual levels (above 99)", "partyVirtualLevels", look.partyVirtualLevels(), none));
+		add(check(Txt.t("q13"), "partyHeadBars", look.partyHeadBars(), none));
+		add(check(Txt.t("q14"), "partyDeathCards", look.partyDeathCards(), none));
+		add(check(Txt.t("q15"), "partyPictures", look.partyPictures(), none));
+		add(check(Txt.t("q16"), "partyExpand", look.partyExpand(), none));
+		add(check(Txt.t("q17"), "partyWorlds", look.partyWorlds(), none));
+		add(check(Txt.t("q18"), "partyVirtualLevels", look.partyVirtualLevels(), none));
 	}
 
 	// ------------------------------------------------------------------ actions
@@ -296,7 +302,7 @@ class AppearanceEditor extends JPanel
 			JToggleButton b = new JToggleButton(names[i]);
 			b.setFont(FontManager.getRunescapeSmallFont());
 			b.setFocusPainted(false);
-			b.setMargin(new java.awt.Insets(2, 1, 2, 1));
+			b.setMargin(new Insets(2, 1, 2, 1));
 			b.addActionListener(e -> pickState(s));
 			stateButtons[i] = b;
 			row.add(b);
@@ -404,10 +410,10 @@ class AppearanceEditor extends JPanel
 				changed();
 			}
 		});
-		f.addFocusListener(new java.awt.event.FocusAdapter()
+		f.addFocusListener(new FocusAdapter()
 		{
 			@Override
-			public void focusGained(java.awt.event.FocusEvent e)
+			public void focusGained(FocusEvent e)
 			{
 				onTouch.run();
 			}
@@ -469,7 +475,7 @@ class AppearanceEditor extends JPanel
 
 	private static JLabel note(String text)
 	{
-		JLabel l = new JLabel("<html><body style='width:170px'>" + text + "</body></html>");
+		JLabel l = new JLabel(Txt.t("q19") + text + "</body></html>");
 		l.setFont(FontManager.getRunescapeSmallFont());
 		l.setForeground(ColorScheme.MEDIUM_GRAY_COLOR);
 		l.setAlignmentX(Component.LEFT_ALIGNMENT);

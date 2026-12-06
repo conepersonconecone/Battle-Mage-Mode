@@ -1,6 +1,7 @@
 package com.battlemage;
 
 import net.runelite.client.party.messages.PartyMemberMessage;
+import java.util.Objects;
 
 /**
  * The party details RuneLite's own party data doesn't carry, sent by Battle Mage Mode so the side
@@ -44,6 +45,6 @@ public class BattleMagePartyExtras extends PartyMemberMessage
 	boolean sameAs(BattleMagePartyExtras o)
 	{
 		return o != null && w == o.w && sb == o.sb && p == o.p && d == o.d && st == o.st
-			&& java.util.Objects.equals(ap, o.ap) && java.util.Objects.equals(up, o.up);
+			&& Objects.equals(ap, o.ap) && Objects.equals(up, o.up);
 	}
 }

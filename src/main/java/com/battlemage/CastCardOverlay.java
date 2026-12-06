@@ -19,6 +19,7 @@ import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
+import java.awt.BasicStroke;
 
 /**
  * "Cast cards" menu mode: instead of a persistent battle menu, each cast drops a single card in from the
@@ -178,7 +179,7 @@ class CastCardOverlay extends Overlay
 			}
 
 			g.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(), 235));
-			g.setStroke(new java.awt.BasicStroke(2f));
+			g.setStroke(new BasicStroke(2f));
 			g.draw(box);
 
 			// label

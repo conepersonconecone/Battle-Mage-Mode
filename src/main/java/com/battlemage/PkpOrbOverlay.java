@@ -238,23 +238,6 @@ class PkpOrbOverlay extends Overlay
 		return critical ? look.criticalColor() : overloaded ? look.overloadColor() : depleted ? look.depletedColor() : null;
 	}
 
-	/**
-	 * The middle of the number, across the screen, while the orb shows: where the PKP gain/loss
-	 * numbers come from when they scroll up or down. Null while the orb isn't showing.
-	 */
-	Integer numberCentreX()
-	{
-		final Rectangle b = shownBounds();
-		if (b == null)
-		{
-			return null;
-		}
-		final double scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, look.pkpOrbScale())) / 100.0;
-		final int plateW = BOX_W + 8;
-		final int px = look.pkpOrbFlipped() ? ORB + GAP : 0;
-		return b.x + (int) Math.round((px + plateW / 2.0) * scale);
-	}
-
 	/** Where the orb is on screen right now, or null while it isn't showing. */
 	Rectangle shownBounds()
 	{

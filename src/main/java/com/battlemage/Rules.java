@@ -9,6 +9,13 @@ import java.util.Map;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.function.Function;
 
 /**
  * The plugin's view of the bundled content pack, resolved for whichever god is in force.
@@ -55,7 +62,7 @@ public class Rules
 			if (in == null)
 			{
 				loadFailed = true;
-				log.error("Content pack {} is missing from the jar; all rules are inert.", RESOURCE);
+				log.error(Txt.t("q78"), RESOURCE);
 				pack = new ContentPack();
 				return;
 			}
@@ -64,13 +71,13 @@ public class Rules
 			{
 				throw new IOException("empty pack");
 			}
-			log.debug("Loaded content pack v{} ({} profiles)", pack.formatVersion, pack.profiles.size());
+			log.debug(Txt.t("q79"), pack.formatVersion, pack.profiles.size());
 		}
 		catch (Exception e)
 		{
 			loadFailed = true;
 			pack = new ContentPack();
-			log.error("Could not read the content pack; all rules are inert.", e);
+			log.error(Txt.t("q7a"), e);
 		}
 	}
 
@@ -81,7 +88,7 @@ public class Rules
 		active = key == null ? null : pack.profile(key);
 		if (key != null && active == null)
 		{
-			log.warn("Content pack has no ruleset for {}; rules are inert until it is added.", key);
+			log.warn(Txt.t("q7b"), key);
 		}
 	}
 
@@ -318,7 +325,7 @@ public class Rules
 	/** Does this god's follower have the cannon window? Null (Faction-less) never does when gods are listed. */
 	public boolean cannonWindowFor(Faction f)
 	{
-		final java.util.List<String> gods = cannon().factions;
+		final List<String> gods = cannon().factions;
 		if (gods == null || gods.isEmpty())
 		{
 			// no list: everyone has the window, the Faction-less included
@@ -336,10 +343,10 @@ public class Rules
 	/** The cannon ceiling for this god's followers (their own, if the rules give one), else the usual. */
 	public int cannonMaxRangedLevel(Faction f)
 	{
-		final java.util.Map<String, Integer> per = cannon().factionMaxRangedLevel;
+		final Map<String, Integer> per = cannon().factionMaxRangedLevel;
 		if (f != null && per != null)
 		{
-			for (java.util.Map.Entry<String, Integer> e : per.entrySet())
+			for (Map.Entry<String, Integer> e : per.entrySet())
 			{
 				if (e.getValue() != null && e.getKey().equalsIgnoreCase(f.getDisplayName()))
 				{
@@ -360,7 +367,7 @@ public class Rules
 	public String cannonItemKeyword()
 	{
 		String k = cannon().cannonItemKeyword;
-		return k == null ? "" : k.trim().toLowerCase(java.util.Locale.ROOT);
+		return k == null ? "" : k.trim().toLowerCase(Locale.ROOT);
 	}
 
 	// ----------------------------------------------------------- shared: varps
@@ -411,7 +418,7 @@ public class Rules
 	 */
 	public String magicGearExceptions()
 	{
-		java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+		LinkedHashSet<String> all = new LinkedHashSet<>();
 		collect(all, pack.shared == null ? null : pack.shared.gearExceptions);
 		collect(all, active == null ? null : active.gear.magicGearExceptions);
 		// shields are armour too: listed apart only so the plugin can tell them from other gear
@@ -423,7 +430,7 @@ public class Rules
 	/** Every shield the codex names, shared and this god's, as a comma-separated list. */
 	public String shields()
 	{
-		java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+		LinkedHashSet<String> all = new LinkedHashSet<>();
 		collect(all, pack.shared == null ? null : pack.shared.shields);
 		collect(all, active == null ? null : active.gear.shields);
 		return String.join(",", all);
@@ -464,8 +471,8 @@ public class Rules
 	public List<ContentPack.QuestItem> questItems()
 	{
 		return pack.shared == null || pack.shared.questItems == null
-			? java.util.Collections.emptyList()
-			: java.util.Collections.unmodifiableList(pack.shared.questItems);
+			? Collections.emptyList()
+			: Collections.unmodifiableList(pack.shared.questItems);
 	}
 
 	/**
@@ -489,17 +496,17 @@ public class Rules
 		{
 			return "";
 		}
-		java.util.Set<String> allowed = new java.util.HashSet<>();
+		Set<String> allowed = new HashSet<>();
 		addLower(allowed, active.weapons.weaponExceptions);
 		addLower(allowed, active.ranged.rangedWeapons);
 
-		java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
-		List<String> floor = pack.shared == null ? java.util.Collections.<String>emptyList()
+		LinkedHashSet<String> all = new LinkedHashSet<>();
+		List<String> floor = pack.shared == null ? Collections.<String>emptyList()
 			: pack.shared.blockedWeapons;
 		for (String s : floor)
 		{
 			if (s != null && !s.trim().isEmpty()
-				&& !allowed.contains(s.trim().toLowerCase(java.util.Locale.ROOT)))
+				&& !allowed.contains(s.trim().toLowerCase(Locale.ROOT)))
 			{
 				all.add(s.trim());
 			}
@@ -515,7 +522,7 @@ public class Rules
 	}
 
 	/** Lower-cased, blank-free view of a list, for the carve-out test above. */
-	private static void addLower(java.util.Set<String> into, List<String> from)
+	private static void addLower(Set<String> into, List<String> from)
 	{
 		if (from == null)
 		{
@@ -525,7 +532,7 @@ public class Rules
 		{
 			if (s != null && !s.trim().isEmpty())
 			{
-				into.add(s.trim().toLowerCase(java.util.Locale.ROOT));
+				into.add(s.trim().toLowerCase(Locale.ROOT));
 			}
 		}
 	}
@@ -540,17 +547,11 @@ public class Rules
 	 */
 	public String weaponExceptions()
 	{
-		java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+		LinkedHashSet<String> all = new LinkedHashSet<>();
 		collect(all, pack.shared == null ? null : pack.shared.weaponExceptions);
 		collect(all, active == null ? null : active.weapons.weaponExceptions);
 		return String.join(",", all);
 	}
-
-	public int weaponExceptionDefaultPkp()
-	{
-		return active == null ? 0 : active.weapons.weaponExceptionDefaultPkp;
-	}
-
 	public String pkpWeapons()
 	{
 		return active == null ? "" : joinPairs(active.weapons.pkpWeapons);
@@ -568,14 +569,14 @@ public class Rules
 	 */
 	public String rangedWeapons()
 	{
-		java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+		LinkedHashSet<String> all = new LinkedHashSet<>();
 		collect(all, pack.shared == null ? null : pack.shared.rangedWeapons);
 		collect(all, active == null ? null : active.ranged.rangedWeapons);
 		return String.join(",", all);
 	}
 
 	/** Adds the non-blank entries of a list, ignoring case-only repeats between the two sources. */
-	private static void collect(java.util.LinkedHashSet<String> into, List<String> from)
+	private static void collect(LinkedHashSet<String> into, List<String> from)
 	{
 		if (from == null)
 		{
@@ -849,15 +850,15 @@ public class Rules
 		{
 			return "";
 		}
-		java.util.Set<String> mine = new java.util.HashSet<>();
+		Set<String> mine = new HashSet<>();
 		for (String s : active.restrict.godSpells)
 		{
 			if (s != null)
 			{
-				mine.add(s.trim().toLowerCase(java.util.Locale.ROOT));
+				mine.add(s.trim().toLowerCase(Locale.ROOT));
 			}
 		}
-		java.util.LinkedHashSet<String> blocked = new java.util.LinkedHashSet<>();
+		LinkedHashSet<String> blocked = new LinkedHashSet<>();
 		for (ContentPack.Profile p : pack.profiles.values())
 		{
 			if (p == null || p == active || p.restrict == null)
@@ -867,7 +868,7 @@ public class Rules
 			for (String s : p.restrict.godSpells)
 			{
 				if (s != null && !s.trim().isEmpty()
-					&& !mine.contains(s.trim().toLowerCase(java.util.Locale.ROOT)))
+					&& !mine.contains(s.trim().toLowerCase(Locale.ROOT)))
 				{
 					blocked.add(s.trim());
 				}
@@ -955,34 +956,34 @@ public class Rules
 	}
 
 	/** Spells with their own flat cost; empty with no god in force. */
-	public java.util.Map<String, Integer> spellCosts()
+	public Map<String, Integer> spellCosts()
 	{
 		return active == null || pack.shared == null || pack.shared.spellCosts == null
-			? java.util.Collections.emptyMap() : pack.shared.spellCosts;
+			? Collections.emptyMap() : pack.shared.spellCosts;
 	}
 
 	/** Spells that get cheaper from a Magic level up; empty with no god in force. */
-	public java.util.Map<String, ContentPack.LevelCost> spellLevelCosts()
+	public Map<String, ContentPack.LevelCost> spellLevelCosts()
 	{
 		return active == null || pack.shared == null || pack.shared.spellLevelCosts == null
-			? java.util.Collections.emptyMap() : pack.shared.spellLevelCosts;
+			? Collections.emptyMap() : pack.shared.spellLevelCosts;
 	}
 
 	/** Equipment that adds a PKP buffer while worn; empty with no god in force. */
-	public java.util.Map<String, ContentPack.Buffer> pkpBufferItems()
+	public Map<String, ContentPack.Buffer> pkpBufferItems()
 	{
 		return active == null || pack.shared == null || pack.shared.pkpBufferItems == null
-			? java.util.Collections.emptyMap() : pack.shared.pkpBufferItems;
+			? Collections.emptyMap() : pack.shared.pkpBufferItems;
 	}
 
 	/** Equipment that may save you from Overload or Depletion; empty with no god in force. */
-	public java.util.Map<String, ContentPack.StateSave> stateSaveItems()
+	public Map<String, ContentPack.StateSave> stateSaveItems()
 	{
 		return active == null || pack.shared == null || pack.shared.stateSaveItems == null
-			? java.util.Collections.emptyMap() : pack.shared.stateSaveItems;
+			? Collections.emptyMap() : pack.shared.stateSaveItems;
 	}
 
-	private <T> T sharedOr(java.util.function.Function<ContentPack.Shared, T> get, T empty)
+	private <T> T sharedOr(Function<ContentPack.Shared, T> get, T empty)
 	{
 		if (active == null || pack.shared == null)
 		{
@@ -992,57 +993,57 @@ public class Rules
 		return v == null ? empty : v;
 	}
 
-	public java.util.Map<String, java.util.List<String>> spellGroups()
+	public Map<String, List<String>> spellGroups()
 	{
-		return sharedOr(s -> s.spellGroups, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.spellGroups, Collections.emptyMap());
 	}
 
 	/** Worn spell costs: the shared ones plus the god in force's own (its god capes). */
-	public java.util.Map<String, java.util.Map<String, Integer>> wornSpellCosts()
+	public Map<String, Map<String, Integer>> wornSpellCosts()
 	{
-		java.util.Map<String, java.util.Map<String, Integer>> out = new java.util.LinkedHashMap<>();
-		java.util.Map<String, java.util.Map<String, Integer>> shared = sharedOr(s -> s.wornSpellCosts, java.util.Collections.emptyMap());
-		shared.forEach((k, v) -> out.put(k, new java.util.LinkedHashMap<>(v)));
+		Map<String, Map<String, Integer>> out = new LinkedHashMap<>();
+		Map<String, Map<String, Integer>> shared = sharedOr(s -> s.wornSpellCosts, Collections.emptyMap());
+		shared.forEach((k, v) -> out.put(k, new LinkedHashMap<>(v)));
 		if (active != null && active.pool != null && active.pool.wornSpellCosts != null)
 		{
-			active.pool.wornSpellCosts.forEach((k, v) -> out.computeIfAbsent(k, x -> new java.util.LinkedHashMap<>()).putAll(v));
+			active.pool.wornSpellCosts.forEach((k, v) -> out.computeIfAbsent(k, x -> new LinkedHashMap<>()).putAll(v));
 		}
 		return out;
 	}
 
-	public java.util.Map<String, java.util.Map<String, Integer>> wornSpellDiscounts()
+	public Map<String, Map<String, Integer>> wornSpellDiscounts()
 	{
-		return sharedOr(s -> s.wornSpellDiscounts, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.wornSpellDiscounts, Collections.emptyMap());
 	}
 
-	public java.util.Map<String, ContentPack.WornBonus> wornBonuses()
+	public Map<String, ContentPack.WornBonus> wornBonuses()
 	{
-		return sharedOr(s -> s.wornBonuses, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.wornBonuses, Collections.emptyMap());
 	}
 
-	public java.util.Map<String, ContentPack.ChanceEffect> chanceItems()
+	public Map<String, ContentPack.ChanceEffect> chanceItems()
 	{
-		return sharedOr(s -> s.chanceItems, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.chanceItems, Collections.emptyMap());
 	}
 
-	public java.util.Map<String, ContentPack.CarriedSpellChance> carriedSpellChances()
+	public Map<String, ContentPack.CarriedSpellChance> carriedSpellChances()
 	{
-		return sharedOr(s -> s.carriedSpellChances, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.carriedSpellChances, Collections.emptyMap());
 	}
 
-	public java.util.Map<String, ContentPack.CarriedSpellChance> wornSpellChances()
+	public Map<String, ContentPack.CarriedSpellChance> wornSpellChances()
 	{
-		return sharedOr(s -> s.wornSpellChances, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.wornSpellChances, Collections.emptyMap());
 	}
 
-	public java.util.Map<String, ContentPack.SetSpellChance> setSpellChances()
+	public Map<String, ContentPack.SetSpellChance> setSpellChances()
 	{
-		return sharedOr(s -> s.setSpellChances, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.setSpellChances, Collections.emptyMap());
 	}
 
-	public java.util.Map<String, ContentPack.SetActionChance> setActionChances()
+	public Map<String, ContentPack.SetActionChance> setActionChances()
 	{
-		return sharedOr(s -> s.setActionChances, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.setActionChances, Collections.emptyMap());
 	}
 
 	public ContentPack.ThrallBeads thrallBeads()
@@ -1063,49 +1064,49 @@ public class Rules
 		return p == null ? new ContentPack.PoweredAttacks() : p;
 	}
 
-	public java.util.Map<String, ContentPack.RandomPkp> randomPkpItems()
+	public Map<String, ContentPack.RandomPkp> randomPkpItems()
 	{
-		return sharedOr(s -> s.randomPkpItems, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.randomPkpItems, Collections.emptyMap());
 	}
 
-	public java.util.List<String> baldItems()
+	public List<String> baldItems()
 	{
-		return sharedOr(s -> s.baldItems, java.util.Collections.emptyList());
+		return sharedOr(s -> s.baldItems, Collections.emptyList());
 	}
 
-	public java.util.List<String> wildernessDepletionImmuneItems()
+	public List<String> wildernessDepletionImmuneItems()
 	{
-		return sharedOr(s -> s.wildernessDepletionImmuneItems, java.util.Collections.emptyList());
+		return sharedOr(s -> s.wildernessDepletionImmuneItems, Collections.emptyList());
 	}
 
-	public java.util.Map<String, java.util.Map<String, ContentPack.OptionEffect>> itemOptionEffects()
+	public Map<String, Map<String, ContentPack.OptionEffect>> itemOptionEffects()
 	{
-		return sharedOr(s -> s.itemOptionEffects, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.itemOptionEffects, Collections.emptyMap());
 	}
 
-	public java.util.Map<String, ContentPack.SetBonus> setBonuses()
+	public Map<String, ContentPack.SetBonus> setBonuses()
 	{
-		return sharedOr(s -> s.setBonuses, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.setBonuses, Collections.emptyMap());
 	}
 
-	public java.util.Map<String, Integer> criticalSaveItems()
+	public Map<String, Integer> criticalSaveItems()
 	{
-		return sharedOr(s -> s.criticalSaveItems, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.criticalSaveItems, Collections.emptyMap());
 	}
 
-	public java.util.List<ContentPack.ChatTrigger> chatTriggers()
+	public List<ContentPack.ChatTrigger> chatTriggers()
 	{
-		return sharedOr(s -> s.chatTriggers, java.util.Collections.emptyList());
+		return sharedOr(s -> s.chatTriggers, Collections.emptyList());
 	}
 
-	public java.util.Map<String, ContentPack.Decay> decayingRangedWeapons()
+	public Map<String, ContentPack.Decay> decayingRangedWeapons()
 	{
-		return sharedOr(s -> s.decayingRangedWeapons, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.decayingRangedWeapons, Collections.emptyMap());
 	}
 
-	public java.util.Map<String, Integer> weaponHitGambles()
+	public Map<String, Integer> weaponHitGambles()
 	{
-		return sharedOr(s -> s.weaponHitGambles, java.util.Collections.emptyMap());
+		return sharedOr(s -> s.weaponHitGambles, Collections.emptyMap());
 	}
 
 	/** Spell-cost equipment as {@code name:percent}, joined like the other pair lists. */
@@ -1151,7 +1152,7 @@ public class Rules
 		{
 			return "";
 		}
-		java.util.LinkedHashSet<String> all = new java.util.LinkedHashSet<>();
+		LinkedHashSet<String> all = new LinkedHashSet<>();
 		collect(all, pack.shared == null ? null : pack.shared.pacifistItems);
 		collect(all, active.pacifist.pacifistItems);
 		return String.join(",", all);

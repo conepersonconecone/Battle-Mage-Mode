@@ -27,6 +27,8 @@ import javax.inject.Singleton;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.party.PartyService;
+import java.awt.Image;
+import javax.swing.ImageIcon;
 
 /**
  * Your party picture: an image you copy and paste in (no files are read or written), shown in your
@@ -129,7 +131,7 @@ class PartyAvatar
 		}
 		catch (IOException | RuntimeException e)
 		{
-			log.debug("Couldn't read the party picture", e);
+			log.debug(Txt.t("q5o"), e);
 		}
 	}
 
@@ -142,23 +144,23 @@ class PartyAvatar
 	 * Uses this pasted image as your picture: cropped square, shrunk to {@link #MAX_SIZE}, and the
 	 * party's small copy kept in your settings. Throws with a readable message when it can't be used.
 	 */
-	void choose(java.awt.Image pasted) throws IOException
+	void choose(Image pasted) throws IOException
 	{
 		if (pasted == null)
 		{
-			throw new IOException("There's no picture to paste.");
+			throw new IOException(Txt.t("q5p"));
 		}
 		// make sure the whole picture has arrived (clipboard images can still be loading)
-		final java.awt.Image img = new javax.swing.ImageIcon(pasted).getImage();
+		final Image img = new ImageIcon(pasted).getImage();
 		final int w = img.getWidth(null);
 		final int h = img.getHeight(null);
 		if (w <= 0 || h <= 0)
 		{
-			throw new IOException("That isn't a picture RuneLite can read.");
+			throw new IOException(Txt.t("q5q"));
 		}
 		if ((long) w * h > MAX_PASTE_PIXELS)
 		{
-			throw new IOException("That picture is too big. Try a smaller one.");
+			throw new IOException(Txt.t("q5r"));
 		}
 		final BufferedImage raw = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
 		final Graphics2D g = raw.createGraphics();
@@ -167,7 +169,7 @@ class PartyAvatar
 		setMine(squareAndShrink(raw));
 		if (pieces.isEmpty())
 		{
-			throw new IOException("Couldn't use that picture. Try another.");
+			throw new IOException(Txt.t("q5s"));
 		}
 		configManager.setConfiguration(CONFIG_GROUP, CONFIG_KEY, String.join("", pieces));
 	}
@@ -210,7 +212,7 @@ class PartyAvatar
 		}
 		catch (IOException e)
 		{
-			log.debug("Couldn't encode the party picture", e);
+			log.debug(Txt.t("q5t"), e);
 			pieces = new ArrayList<>();
 		}
 	}
@@ -316,7 +318,7 @@ class PartyAvatar
 		}
 		catch (IOException | IllegalArgumentException ex)
 		{
-			log.debug("Bad party picture from {}", id, ex);
+			log.debug(Txt.t("q5u"), id, ex);
 		}
 	}
 

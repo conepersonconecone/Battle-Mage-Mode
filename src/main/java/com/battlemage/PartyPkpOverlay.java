@@ -15,6 +15,9 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 import net.runelite.client.util.Text;
+import java.awt.BasicStroke;
+import java.awt.Rectangle;
+import java.awt.Stroke;
 
 /**
  * Party members' PKP state, shown on their characters: an outline that glows in and out in the colour
@@ -128,23 +131,23 @@ class PartyPkpOverlay extends Overlay
 		{
 			return;
 		}
-		final java.awt.Rectangle b = hull.getBounds();
+		final Rectangle b = hull.getBounds();
 		final int cx = (int) b.getCenterX();
 		final int cy = (int) b.getCenterY();
 		final int r = Math.max(10, Math.min(b.width, b.height) / 2);
 		final double beat = 0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 260.0);
 		final int a = (int) (170 + 85 * beat);
-		final java.awt.Stroke old = g.getStroke();
+		final Stroke old = g.getStroke();
 		final Color red = PartyStatus.ILLEGAL;
-		g.setStroke(new java.awt.BasicStroke(Math.max(6f, r / 5f), java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+		g.setStroke(new BasicStroke(Math.max(6f, r / 5f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.setColor(new Color(0, 0, 0, a * 2 / 3));
 		g.drawLine(cx - r, cy - r, cx + r, cy + r);
 		g.drawLine(cx - r, cy + r, cx + r, cy - r);
-		g.setStroke(new java.awt.BasicStroke(Math.max(4f, r / 7f), java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+		g.setStroke(new BasicStroke(Math.max(4f, r / 7f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.setColor(new Color(red.getRed(), red.getGreen(), red.getBlue(), a));
 		g.drawLine(cx - r, cy - r, cx + r, cy + r);
 		g.drawLine(cx - r, cy + r, cx + r, cy - r);
-		g.setStroke(new java.awt.BasicStroke(1.3f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+		g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.setColor(new Color(255, 255, 255, a * 3 / 4));
 		g.drawLine(cx - r, cy - r, cx + r, cy + r);
 		g.drawLine(cx - r, cy + r, cx + r, cy - r);

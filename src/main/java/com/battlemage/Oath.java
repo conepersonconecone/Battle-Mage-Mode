@@ -128,7 +128,7 @@ public class Oath
 		previous = faction;
 		faction = Faction.FACTIONLESS;
 		persist();
-		log.debug("Denounced {}: now faction-less", previous);
+		log.debug(Txt.t("q5i"), previous);
 		changeListener.run();
 	}
 

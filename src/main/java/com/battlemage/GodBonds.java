@@ -9,6 +9,7 @@ import net.runelite.api.Client;
 import net.runelite.api.Player;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.util.Text;
+import java.util.HashMap;
 
 /**
  * The god bonds: when members of your group sworn to the same god are playing together (same world,
@@ -137,7 +138,7 @@ final class GodBonds
 		}
 		// playing alone (no party): your own god's Bond still applies to you
 		final WorldPoint here = me.getWorldLocation();
-		final Map<String, Player> byName = new java.util.HashMap<>();
+		final Map<String, Player> byName = new HashMap<>();
 		for (Player p : client.getPlayers())
 		{
 			if (p != null && p != me && p.getName() != null)
@@ -146,9 +147,9 @@ final class GodBonds
 			}
 		}
 		final Map<Faction, List<Long>> members = new EnumMap<>(Faction.class);
-		final Map<Long, Integer> states = new java.util.HashMap<>();
+		final Map<Long, Integer> states = new HashMap<>();
 		final List<Long> nearby = new ArrayList<>();
-		final Map<Long, WorldPoint> where = new java.util.HashMap<>();
+		final Map<Long, WorldPoint> where = new HashMap<>();
 		if (mine != null && mine.isGod())
 		{
 			members.computeIfAbsent(mine, k -> new ArrayList<>()).add(myId);
@@ -157,7 +158,7 @@ final class GodBonds
 				where.put(myId, here);
 			}
 		}
-		for (PartySync.Mate m : party.inParty() ? party.mates() : java.util.Collections.<PartySync.Mate>emptyList())
+		for (PartySync.Mate m : party.inParty() ? party.mates() : Collections.<PartySync.Mate>emptyList())
 		{
 			if (!m.loggedIn || m.name == null)
 			{
@@ -192,41 +193,23 @@ final class GodBonds
 		{
 			case SARADOMIN:
 				return new String[][]{
-					{"Shield of Faith", "your first Depletion every 12 seconds is prevented"},
-					{"Sanctuary", "when someone in the group is Depleted, everyone else's next spell can't deplete them"}};
+					{"Shield of Faith", Txt.t("q51")},
+					{"Sanctuary", Txt.t("q52")}};
 			case GUTHIX:
 				return new String[][]{
-					{"Equilibrium", "every 6 seconds PKP drifts 15% toward the middle, and 25%/33% with 2/3 Guthix followers (others must stand within 7 tiles of a Guthix follower to share it)."},
-					{"Equal Arms", "a magic, ranged and melee attack in a row (any order) freezes PKP for your next 2 attacks (12 second cooldown)"}};
+					{"Equilibrium", Txt.t("q53")},
+					{"Equal Arms", Txt.t("q54")}};
 			case ZAMORAK:
 				return new String[][]{
-					{"Bloodlust", "an overload has a 25% chance not to happen, and overload and depletion prevention have a 33% chance not to use a charge"},
-					{"Chain Fury", "when someone in the group overloads, everyone else loses 33 PKP (never depleting; 12 second cooldown); teammates not sworn to Zamorak only within 6 tiles of them"}};
+					{"Bloodlust", Txt.t("q55")},
+					{"Chain Fury", Txt.t("q56")}};
 			case ZAROS:
 				return new String[][]{
-					{"Ancient Accord", "casting 3 times in a row freezes your PKP for 4 seconds (12 second cooldown)"},
-					{"Empty Lord's Will", "ranged attacks have a 25% chance to gain no PKP, and Ancient Magicks cost 25% less"}};
+					{"Ancient Accord", Txt.t("q57")},
+					{"Empty Lord's Will", Txt.t("q58")}};
 			default:
 				return new String[0][];
 		}
-	}
-
-	/** The same, in RuneLite's on-screen tooltip format. */
-	static String overlayTooltip(Faction f, Snapshot s)
-	{
-		final int n = s.count(f);
-		final int tier = s.tier(f);
-		final String[][] b = bonuses(f);
-		final StringBuilder sb = new StringBuilder(f.getDisplayName()).append(" - ").append(n).append(" nearby")
-			.append(tier == 2 ? " (Bond)" : tier == 1 ? " (Pact)" : "");
-		for (int i = 0; i < b.length; i++)
-		{
-			final boolean on = tier > i;
-			sb.append("</br>").append(on ? "<col=7cfc7c>" : "<col=9a9a9a>").append(b[i][0]).append("</col>: ")
-				.append(b[i][1]);
-		}
-		sb.append("</br><col=9a9a9a>Covers everyone in your group within ").append(RANGE).append(" tiles.</col>");
-		return sb.toString();
 	}
 
 	/** For the faction choice: what this god brings a group, in RuneLite's tooltip format. */
@@ -238,11 +221,11 @@ final class GodBonds
 			return null;
 		}
 		final StringBuilder sb = new StringBuilder("<col=ffcc66>").append(f.getDisplayName()).append("</col>");
-		sb.append("</br><col=7cfc7c>Pact</col>: ").append(b[0][0]).append(" - ").append(noDistances(b[0][1]));
+		sb.append(Txt.t("q59")).append(b[0][0]).append(" - ").append(noDistances(b[0][1]));
 		sb.append("</br><col=7cfc7c>Bond</col>").append(f == Faction.SARADOMIN ? "" : " (" + PACT + "+ in party)").append(": ").append(b[1][0]).append(" - ").append(noDistances(b[1][1]));
 		if (f == Faction.SARADOMIN)
 		{
-			sb.append("</br><col=ffcc66>One Saradominist brings both the Pact and the Bond to the party.</col>");
+			sb.append(Txt.t("q5a"));
 		}
 		return sb.toString();
 	}
@@ -251,8 +234,8 @@ final class GodBonds
 	private static String noDistances(String text)
 	{
 		return text
-			.replace(" (others must stand within 7 tiles of a Guthix follower to share it)", "")
-			.replace("; teammates not sworn to Zamorak only within 6 tiles of them", "");
+			.replace(Txt.t("q5b"), "")
+			.replace(Txt.t("q5c"), "");
 	}
 
 	/** A tooltip (HTML) for one god's bond as it stands. */
@@ -267,15 +250,15 @@ final class GodBonds
 		for (int i = 0; i < b.length; i++)
 		{
 			final boolean on = tier > i;
-			sb.append("<br>").append(on ? "<font color='#7CFC7C'>" : "<font color='#9a9a9a'>")
+			sb.append("<br>").append(on ? Txt.t("q5d") : Txt.t("q5e"))
 				.append(i == 0 ? "Pact (" + BOND + "): " : "Bond (" + PACT + "+): ")
 				.append(b[i][0]).append("</font> - ").append(b[i][1]);
 		}
 		if (f == Faction.SARADOMIN)
 		{
-			sb.append("<br><i>One Saradominist brings both the Pact and the Bond.</i>");
+			sb.append(Txt.t("q5f"));
 		}
-		sb.append("<br><i>Covers everyone in your group within ").append(RANGE).append(" tiles.</i>");
+		sb.append(Txt.t("q5g")).append(RANGE).append(" tiles.</i>");
 		return sb.append("</html>").toString();
 	}
 }

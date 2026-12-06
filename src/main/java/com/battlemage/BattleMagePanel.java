@@ -24,6 +24,30 @@ import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.util.LinkBrowser;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
+import java.awt.BasicStroke;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Image;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.function.Consumer;
+import javax.imageio.ImageIO;
+import javax.swing.Timer;
 
 /**
  * The side panel: which god is in force, what it has cost so far, and how to change it.
@@ -60,14 +84,6 @@ class BattleMagePanel extends PluginPanel
 
 	/** Where a faction is chosen from - the panel can only point there. */
 	static final String BEGIN_HINT = "Ring the Cowbell Amulet in front of the Wise Old Man";
-
-	/** Opens the oath screen (test builds only use it, from Select faction). */
-	private Runnable openOath = () -> { };
-
-	void setOpenOath(Runnable r)
-	{
-		openOath = r == null ? () -> { } : r;
-	}
 
 	/** Opens the oath screen locked to your own god (Combat Level 99). */
 	private Runnable openRenewal = () -> { };
@@ -130,8 +146,7 @@ class BattleMagePanel extends PluginPanel
 
 		if (rules.isPackMissing())
 		{
-			warning.setText("<html><body style='width:170px'>The content pack is missing from the jar. "
-				+ "No rules are being enforced.</body></html>");
+			warning.setText(Txt.t("q1a"));
 			warning.setForeground(DANGER);
 			warning.setVisible(true);
 		}
@@ -163,9 +178,7 @@ class BattleMagePanel extends PluginPanel
 			godCard.setBorder(BorderFactory.createCompoundBorder(
 				BorderFactory.createLineBorder(ColorScheme.MEDIUM_GRAY_COLOR),
 				BorderFactory.createEmptyBorder(10, 10, 10, 10)));
-			JLabel none = new JLabel("<html><body style='width:150px'><b>No god chosen.</b><br>"
-				+ "Nothing is restricted until you pick one. Ring the Cowbell Amulet in front of the "
-				+ "Wise Old Man in Draynor Village to begin.</body></html>");
+			JLabel none = new JLabel(Txt.t("q1b"));
 			none.setFont(FontManager.getRunescapeSmallFont());
 			none.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 			godCard.add(none, BorderLayout.CENTER);
@@ -178,24 +191,24 @@ class BattleMagePanel extends PluginPanel
 
 		// faction-less has no crest: it shows the gold partyhat from the toolbar instead
 		godCard.add(new JLabel(new ImageIcon(f.isGod() ? factionIcon(f, 44)
-			: navIcon(null).getScaledInstance(44, 44, java.awt.Image.SCALE_SMOOTH))), BorderLayout.WEST);
+			: navIcon(null).getScaledInstance(44, 44, Image.SCALE_SMOOTH))), BorderLayout.WEST);
 
 		// the name and epithet, larger, centred in the space between the crest and the right edge
-		JPanel text = new JPanel(new java.awt.GridBagLayout());
+		JPanel text = new JPanel(new GridBagLayout());
 		text.setOpaque(false);
-		java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+		GridBagConstraints c = new GridBagConstraints();
 		c.gridx = 0;
-		c.anchor = java.awt.GridBagConstraints.CENTER;
+		c.anchor = GridBagConstraints.CENTER;
 
 		ContentPack.Lore lore = rules.lore(f);
 
-		JLabel name = new JLabel(lore.displayName, javax.swing.SwingConstants.CENTER);
+		JLabel name = new JLabel(lore.displayName, SwingConstants.CENTER);
 		name.setFont(FontManager.getRunescapeBoldFont().deriveFont(22f));
 		name.setForeground(Color.WHITE);
 		c.gridy = 0;
 		text.add(name, c);
 
-		JLabel epithet = new JLabel(lore.epithet, javax.swing.SwingConstants.CENTER);
+		JLabel epithet = new JLabel(lore.epithet, SwingConstants.CENTER);
 		epithet.setFont(FontManager.getRunescapeFont().deriveFont(17f));
 		epithet.setForeground(f.getPrimary());
 		c.gridy = 1;
@@ -229,12 +242,12 @@ class BattleMagePanel extends PluginPanel
 		// Always greyed: the Wise Old Man is the only way to choose. Still enabled, so a click explains
 		// itself instead of silently doing nothing.
 		final String where = sworn
-			? "Denounce your faction first, then " + BEGIN_HINT.substring(0, 1).toLowerCase() + BEGIN_HINT.substring(1)
+			? Txt.t("q1c") + BEGIN_HINT.substring(0, 1).toLowerCase() + BEGIN_HINT.substring(1)
 			: BEGIN_HINT;
 		if (gate.canRenewFromPanel())
 		{
 			// Combat Level 99: the oath screen opens here, with only your own god choosable
-			choose.setToolTipText("Combat Level " + CombatGate.RENEW_COMBAT + ": renew your oath to "
+			choose.setToolTipText("Combat Level " + CombatGate.RENEW_COMBAT + Txt.t("q1d")
 				+ oath.getFaction().getDisplayName());
 			choose.addActionListener(e -> openRenewal.run());
 		}
@@ -288,7 +301,7 @@ class BattleMagePanel extends PluginPanel
 	/** Opens the appearance editor in place of the normal panel. */
 	private JButton appearanceButton()
 	{
-		JButton b = new JButton("Customize appearance");
+		JButton b = new JButton(Txt.t("q0"));
 		b.setFont(FontManager.getRunescapeSmallFont());
 		b.setFocusPainted(false);
 		b.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -344,8 +357,7 @@ class BattleMagePanel extends PluginPanel
 			}
 			final String name = rules.lore(oath.getFaction()).displayName;
 			int first = JOptionPane.showConfirmDialog(BattleMagePanel.this,
-				"Denounce " + name + "? You will be Faction-less: you may only wear and wield what all\n"
-				+ "four gods allow. Choose a god again by ringing the Cowbell Amulet in front of the Wise Old Man.",
+				"Denounce " + name + Txt.t("q1e"),
 				"Denounce Faction", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
 			if (first != JOptionPane.YES_OPTION || gate.inCombat())
 			{
@@ -360,7 +372,7 @@ class BattleMagePanel extends PluginPanel
 	/** The Aura and PKP Style sliders, upright and side by side, each under its centred white title. */
 	private JComponent sliderPair()
 	{
-		JPanel pair = new JPanel(new java.awt.GridLayout(1, 2, 6, 0));
+		JPanel pair = new JPanel(new GridLayout(1, 2, 6, 0));
 		pair.setOpaque(false);
 		pair.setAlignmentX(Component.LEFT_ALIGNMENT);
 		pair.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
@@ -374,11 +386,11 @@ class BattleMagePanel extends PluginPanel
 	{
 		JPanel box = new JPanel(new BorderLayout(0, 4));
 		box.setOpaque(false);
-		JLabel title = new JLabel(titleText, javax.swing.SwingConstants.CENTER);
+		JLabel title = new JLabel(titleText, SwingConstants.CENTER);
 		title.setFont(FontManager.getRunescapeSmallFont());
 		title.setForeground(Color.WHITE);
 		box.add(title, BorderLayout.NORTH);
-		JPanel holder = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 0, 0));
+		JPanel holder = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
 		holder.setOpaque(false);
 		holder.add(slider);
 		box.add(holder, BorderLayout.CENTER);
@@ -425,8 +437,7 @@ class BattleMagePanel extends PluginPanel
 			}
 		}
 		JSlider slider = upright(modes.length, current, names);
-		slider.setToolTipText("X-Ray: a ring that shows through walls and shows your PKP. "
-			+ "Soul: the Soul Wars glow in your god's colour. Hide auras in Customize appearance.");
+		slider.setToolTipText(Txt.t("q1f"));
 		slider.addChangeListener(e ->
 		{
 			if (!slider.getValueIsAdjusting())
@@ -452,14 +463,13 @@ class BattleMagePanel extends PluginPanel
 			names[st.ordinal()] = st.label();
 		}
 		JSlider slider = upright(styles.length, look.pkpStyle().ordinal(), names);
-		slider.setToolTipText("HUD: the PKP bar and big state text on screen. In-game: your character glows with "
-			+ "your PKP state and a small PKP orb sits by the minimap. Each keeps its own appearance settings.");
+		slider.setToolTipText(Txt.t("q1g"));
 		slider.addChangeListener(e ->
 		{
 			if (!slider.getValueIsAdjusting() && styles[slider.getValue()] != look.pkpStyle())
 			{
 				look.setPkpStyle(styles[slider.getValue()]);
-				javax.swing.SwingUtilities.invokeLater(this::rebuild);
+				SwingUtilities.invokeLater(this::rebuild);
 			}
 		});
 		return column("PKP Style", slider);
@@ -541,7 +551,7 @@ class BattleMagePanel extends PluginPanel
 		BufferedImage img = figureFor(oath.getFaction());
 		if (img != null)
 		{
-			JPanel holder = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 0, 0));
+			JPanel holder = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
 			holder.setOpaque(false);
 			holder.setAlignmentX(Component.LEFT_ALIGNMENT);
 			holder.add(new JLabel(new ImageIcon(img)));
@@ -557,24 +567,24 @@ class BattleMagePanel extends PluginPanel
 	}
 
 	/** Cached figures per faction ("none" for unsworn), loaded once from the jar. */
-	private final java.util.Map<String, BufferedImage> figures = new java.util.HashMap<>();
+	private final Map<String, BufferedImage> figures = new HashMap<>();
 
 	private BufferedImage figureFor(Faction f)
 	{
-		String key = f == null || f == Faction.FACTIONLESS ? "none" : f.name().toLowerCase(java.util.Locale.ROOT);
+		String key = f == null || f == Faction.FACTIONLESS ? "none" : f.name().toLowerCase(Locale.ROOT);
 		if (figures.containsKey(key))
 		{
 			return figures.get(key);
 		}
 		BufferedImage img = null;
-		try (java.io.InputStream in = BattleMagePanel.class.getResourceAsStream("/lowerniel-" + key + ".png"))
+		try (InputStream in = BattleMagePanel.class.getResourceAsStream("/lowerniel-" + key + ".png"))
 		{
 			if (in != null)
 			{
-				img = javax.imageio.ImageIO.read(in);
+				img = ImageIO.read(in);
 			}
 		}
-		catch (java.io.IOException e)
+		catch (IOException e)
 		{
 			img = null;
 		}
@@ -632,9 +642,9 @@ class BattleMagePanel extends PluginPanel
 	}
 
 	/** Told true when the mouse rests on TITHES and false when it leaves; the plugin runs the choir. */
-	private java.util.function.Consumer<Boolean> onTithesHover;
+	private Consumer<Boolean> onTithesHover;
 
-	void setOnTithesHover(java.util.function.Consumer<Boolean> c)
+	void setOnTithesHover(Consumer<Boolean> c)
 	{
 		onTithesHover = c;
 	}
@@ -656,9 +666,9 @@ class BattleMagePanel extends PluginPanel
 	private final class Shrine extends JPanel
 	{
 		private final Color color;
-		private final java.util.List<float[]> motes = new java.util.ArrayList<>(); // x, y, vx, vy, life, maxLife, size
-		private final java.util.Random rng = new java.util.Random();
-		private final javax.swing.Timer anim;
+		private final List<float[]> motes = new ArrayList<>(); // x, y, vx, vy, life, maxLife, size
+		private final Random rng = new Random();
+		private final Timer anim;
 		private JComponent button;
 		private float level;
 		private float target;
@@ -666,23 +676,23 @@ class BattleMagePanel extends PluginPanel
 		Shrine(Color color)
 		{
 			this.color = color;
-			anim = new javax.swing.Timer(16, e -> tick());
+			anim = new Timer(16, e -> tick());
 		}
 
 		void attach(JButton b)
 		{
 			button = b;
 			b.addActionListener(e -> burst());
-			b.addMouseListener(new java.awt.event.MouseAdapter()
+			b.addMouseListener(new MouseAdapter()
 			{
 				@Override
-				public void mouseEntered(java.awt.event.MouseEvent e)
+				public void mouseEntered(MouseEvent e)
 				{
 					hover(true);
 				}
 
 				@Override
-				public void mouseExited(java.awt.event.MouseEvent e)
+				public void mouseExited(MouseEvent e)
 				{
 					hover(false);
 				}
@@ -728,7 +738,7 @@ class BattleMagePanel extends PluginPanel
 			{
 				spawn();
 			}
-			for (java.util.Iterator<float[]> it = motes.iterator(); it.hasNext(); )
+			for (Iterator<float[]> it = motes.iterator(); it.hasNext(); )
 			{
 				float[] m = it.next();
 				m[0] += m[2];
@@ -751,7 +761,7 @@ class BattleMagePanel extends PluginPanel
 		/** A mote starts on the button's rim and heads outward from its centre. */
 		private void spawn()
 		{
-			java.awt.Rectangle b = buttonBounds();
+			Rectangle b = buttonBounds();
 			float perim = 2f * (b.width + b.height);
 			float d = rng.nextFloat() * perim;
 			float x;
@@ -784,30 +794,30 @@ class BattleMagePanel extends PluginPanel
 			motes.add(new float[]{x, y, dx / len * speed, dy / len * speed - 0.25f, life, life, 2f + rng.nextFloat() * 2.5f});
 		}
 
-		private java.awt.Rectangle buttonBounds()
+		private Rectangle buttonBounds()
 		{
 			return SwingUtilities.convertRectangle(button.getParent(), button.getBounds(), this);
 		}
 
 		@Override
-		protected void paintComponent(java.awt.Graphics g)
+		protected void paintComponent(Graphics g)
 		{
 			super.paintComponent(g);
 			if (button == null || (level <= 0f && motes.isEmpty()))
 			{
 				return;
 			}
-			java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+			Graphics2D g2 = (Graphics2D) g.create();
 			try
 			{
-				g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-				java.awt.Rectangle b = buttonBounds();
+				g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+				Rectangle b = buttonBounds();
 				if (level > 0f)
 				{
 					// The halo reaches further as the swell builds, and breathes once it is there.
 					double breathe = 0.85 + 0.15 * Math.sin(System.currentTimeMillis() / 320.0);
 					int extent = Math.max(1, (int) Math.round(GlowHolder.PAD * level * breathe));
-					g2.setStroke(new java.awt.BasicStroke(2f));
+					g2.setStroke(new BasicStroke(2f));
 					for (int i = extent; i >= 1; i--)
 					{
 						float fall = 1f - (i - 1) / (float) (extent + 1);
@@ -824,9 +834,9 @@ class BattleMagePanel extends PluginPanel
 					int a = Math.round(255 * fade);
 					float sz = m[6];
 					g2.setColor(withAlpha(color, a / 2));
-					g2.fill(new java.awt.geom.Ellipse2D.Float(m[0] - sz * 1.5f, m[1] - sz * 1.5f, sz * 3f, sz * 3f));
+					g2.fill(new Ellipse2D.Float(m[0] - sz * 1.5f, m[1] - sz * 1.5f, sz * 3f, sz * 3f));
 					g2.setColor(withAlpha(light, a));
-					g2.fill(new java.awt.geom.Ellipse2D.Float(m[0] - sz / 2f, m[1] - sz / 2f, sz, sz));
+					g2.fill(new Ellipse2D.Float(m[0] - sz / 2f, m[1] - sz / 2f, sz, sz));
 				}
 			}
 			finally
@@ -871,20 +881,20 @@ class BattleMagePanel extends PluginPanel
 	static BufferedImage navIcon(Faction faction)
 	{
 		String file = faction == null ? "/nav-icon.png"
-			: "/nav-icon-" + faction.name().toLowerCase(java.util.Locale.ROOT) + ".png";
-		java.io.InputStream found = BattleMagePanel.class.getResourceAsStream(file);
+			: "/nav-icon-" + faction.name().toLowerCase(Locale.ROOT) + ".png";
+		InputStream found = BattleMagePanel.class.getResourceAsStream(file);
 		if (found == null)
 		{
 			found = BattleMagePanel.class.getResourceAsStream("/nav-icon.png");
 		}
-		try (java.io.InputStream in = found)
+		try (InputStream in = found)
 		{
 			if (in != null)
 			{
-				return javax.imageio.ImageIO.read(in);
+				return ImageIO.read(in);
 			}
 		}
-		catch (java.io.IOException ignored)
+		catch (IOException ignored)
 		{
 			// fall through to a blank icon rather than leaving the button without one
 		}

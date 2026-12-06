@@ -28,6 +28,7 @@ import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.Player;
 import net.runelite.api.Quest;
@@ -59,6 +60,29 @@ import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.game.ItemEquipmentStats;
 import net.runelite.client.game.ItemStats;
 import net.runelite.client.util.Text;
+import java.awt.Rectangle;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayDeque;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Random;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import net.runelite.api.HitsplatID;
+import net.runelite.api.PlayerComposition;
+import net.runelite.api.Point;
+import net.runelite.api.events.MenuOpened;
+import net.runelite.api.gameval.SpriteID;
+import net.runelite.api.kit.KitType;
+import net.runelite.client.game.SpriteManager;
+import net.runelite.client.party.PartyDataService;
+import net.runelite.client.party.PartyDataType;
+import net.runelite.client.task.Schedule;
 
 @Slf4j
 @PluginDescriptor(
@@ -92,7 +116,7 @@ public class BattleMagePlugin extends Plugin
 
 	@Inject private Client client;
 	@Inject private ClientThread clientThread;
-	@Inject private java.util.concurrent.ScheduledExecutorService executor;
+	@Inject private ScheduledExecutorService executor;
 	@Inject private ConfigManager configManager;
 	@Inject private Appearance look;
 	@Inject private Rules rules;
@@ -100,7 +124,7 @@ public class BattleMagePlugin extends Plugin
 	@Inject private OnboardingOverlay onboardingOverlay;
 	@Inject private ClientToolbar clientToolbar;
 	@Inject private ItemManager itemManager;
-	@Inject private net.runelite.client.game.SpriteManager spriteManager;
+	@Inject private SpriteManager spriteManager;
 	@Inject private Sfx sfx;
 	@Inject private OverlayManager overlayManager;
 	@Inject private PkpBarOverlay barOverlay;
@@ -113,6 +137,7 @@ public class BattleMagePlugin extends Plugin
 	@Inject private LevelUpCardOverlay levelUpCardOverlay;
 	@Inject private DeathSignposts deathSignposts;
 	@Inject private FactionlessBlackoutOverlay factionlessBlackout;
+	@Inject private CriticalBlackoutOverlay criticalBlackout;
 	@Inject private LunarBlessings lunarBlessings;
 	@Inject private OffLimitItemOverlay offLimitOverlay;
 	@Inject private SpellBlockOverlay spellBlockOverlay;
@@ -133,7 +158,7 @@ public class BattleMagePlugin extends Plugin
 	@Inject private BaldBubbleOverlay baldBubble;
 	@Inject private PkpOrbOverlay pkpOrbOverlay;
 	@Inject private RespectsOverlay respectsOverlay;
-	@Inject private net.runelite.client.party.PartyDataService partyDataService;
+	@Inject private PartyDataService partyDataService;
 	/** Combat level as last seen, so a level-up across the warning levels is caught once. */
 	private int lastCombatLevel;
 	/** Ranged xp as last seen (-1 until the login reading), for the first-xp cannon reminder. */
@@ -269,7 +294,7 @@ public class BattleMagePlugin extends Plugin
 	/** Non-consumed item options: item -> option -> {delta, effect}, and the tick each last fired. */
 	private final Map<String, Map<String, Object[]>> optionEffectsByName = new HashMap<>();
 	private final Map<String, Integer> optionEffectLastTick = new HashMap<>();
-	private final java.util.Random stateSaveRng = new java.util.Random();
+	private final Random stateSaveRng = new Random();
 	/** Spell name (lower-case) -> the spell groups it belongs to. */
 	private final Map<String, Set<String>> spellGroupsBySpell = new HashMap<>();
 	/** Item (lower-case) -> (target -> cost) for spell costs while worn. */
@@ -316,7 +341,7 @@ public class BattleMagePlugin extends Plugin
 	/** Powered staves allowed to autocast (every version of Thammaron's and the Accursed sceptre), lower-case. */
 	private final Set<String> poweredAutocastNames = new HashSet<>();
 	/** Eating and drinking: never an attack, even mid-fight with a powered staff in hand. */
-	private static final Set<Integer> NOT_ATTACK_ANIMATIONS = new HashSet<>(java.util.Arrays.asList(829, 830, 1652));
+	private static final Set<Integer> NOT_ATTACK_ANIMATIONS = new HashSet<>(Arrays.asList(829, 830, 1652));
 	/** Worn items that swing PKP at random: lower-case name -> {amount, every ms}. */
 	private final Map<String, int[]> randomPkpByItem = new HashMap<>();
 	/** When each random swing last fired, by item name. */
@@ -425,7 +450,7 @@ public class BattleMagePlugin extends Plugin
 	/** Each teammate's state flags last client tick, to see a Depletion or Overload start. */
 	private final Map<Long, Integer> mateStatesSeen = new HashMap<>();
 	// Equal Arms (Guthix's Pact): your last attack styles, and attacks still frozen
-	private final java.util.ArrayDeque<String> equalArmsStyles = new java.util.ArrayDeque<>();
+	private final ArrayDeque<String> equalArmsStyles = new ArrayDeque<>();
 	private int equalArmsLeft;
 	private long equalArmsReadyMs;
 	private long inCombatUntilMs;
@@ -440,7 +465,7 @@ public class BattleMagePlugin extends Plugin
 	 * The gamble's coin. A field rather than a fresh Random per roll so a run cannot be reseeded into
 	 * the same sequence by firing specs at a fixed rate, and package-private so a test can replace it.
 	 */
-	java.util.Random rng = new java.util.Random();
+	Random rng = new Random();
 	private String lastDetectedSpellName;
 	private boolean wasInCombat;
 	private PsiAction pendingCastFamily;
@@ -454,11 +479,11 @@ public class BattleMagePlugin extends Plugin
 	private long poisonAnimAccumMs;
 	private long poisonAnimLastMs;
 	private boolean poisonAnimInit;
-	private final java.util.List<PkpPopup> pkpPopups = new java.util.ArrayList<>();
-	private final java.util.List<CastCard> castCards = new java.util.ArrayList<>();
-	private final java.util.List<LevelCard> levelCards = new java.util.ArrayList<>();
-	private final java.util.Map<Skill, Integer> lastRealLevel = new java.util.HashMap<>();
-	private final java.util.Map<PsiAction, Integer> lastSprite = new java.util.HashMap<>();
+	private final List<PkpPopup> pkpPopups = new ArrayList<>();
+	private final List<CastCard> castCards = new ArrayList<>();
+	private final List<LevelCard> levelCards = new ArrayList<>();
+	private final Map<Skill, Integer> lastRealLevel = new HashMap<>();
+	private final Map<PsiAction, Integer> lastSprite = new HashMap<>();
 	private int pendingCastSprite = -1;
 	private int lastDetectedSpriteId = -1;
 	private boolean illegalActive;
@@ -497,21 +522,101 @@ public class BattleMagePlugin extends Plugin
 	{
 		final int delta;
 		final long spawnMs;
-		final java.awt.Color color;
+		final Color color;
 		/** Words to show instead of a number ("OVERLOAD AVERTED"), or null for a plain PKP change. */
 		final String label;
+		/** Where it came from, for the picture beside it, or null for none. */
+		final PopupSrc src;
 
-		PkpPopup(int delta, long spawnMs, java.awt.Color color)
+		PkpPopup(int delta, long spawnMs, Color color)
 		{
-			this(delta, spawnMs, color, null);
+			this(delta, spawnMs, color, null, null);
 		}
 
-		PkpPopup(int delta, long spawnMs, java.awt.Color color, String label)
+		PkpPopup(int delta, long spawnMs, Color color, String label)
+		{
+			this(delta, spawnMs, color, label, null);
+		}
+
+		PkpPopup(int delta, long spawnMs, Color color, String label, PopupSrc src)
 		{
 			this.delta = delta;
 			this.spawnMs = spawnMs;
 			this.color = color;
 			this.label = label;
+			this.src = src;
+		}
+	}
+
+	/**
+	 * Where a PKP change, an averted state or a saved charge came from: an attack style (one picture
+	 * each for Magic, Ranged and Melee), a god's Pact or Bond (that god's crest), or an item (a
+	 * special attack's weapon, a consumable, worn gear).
+	 */
+	static final class PopupSrc
+	{
+		static final PopupSrc MAGIC = new PopupSrc(Skill.MAGIC, null, -1);
+		static final PopupSrc RANGED = new PopupSrc(Skill.RANGED, null, -1);
+		static final PopupSrc MELEE = new PopupSrc(Skill.ATTACK, null, -1);
+		static final PopupSrc CONSUMABLE = new PopupSrc(Skill.HITPOINTS, null, -1);
+		static final PopupSrc BLOCK = new PopupSrc(Skill.DEFENCE, null, -1);
+		/** Special attacks: the combat tab's crossed swords. */
+		static final PopupSrc SPECIAL = sprite(SpriteID.SideIcons._0);
+
+		final Skill skill;
+		final Faction god;
+		final int itemId;
+		int spriteId = -1;
+		/** The plain icon shown instead when exact indicators are off, or null to keep this one. */
+		PopupSrc generic;
+
+		/** This, with a plain stand-in for when exact indicators are off. */
+		PopupSrc or(PopupSrc plain)
+		{
+			generic = plain;
+			return this;
+		}
+
+		static PopupSrc item(int itemId, PopupSrc plain)
+		{
+			final PopupSrc p = item(itemId);
+			return p != null ? p.or(plain) : plain;
+		}
+
+		private PopupSrc(Skill skill, Faction god, int itemId)
+		{
+			this.skill = skill;
+			this.god = god;
+			this.itemId = itemId;
+		}
+
+		static PopupSrc god(Faction f)
+		{
+			return f == null ? null : new PopupSrc(null, f, -1);
+		}
+
+		static PopupSrc item(int itemId)
+		{
+			return itemId > 0 ? new PopupSrc(null, null, itemId) : null;
+		}
+
+		/** A spell's icon, by its sprite id. */
+		static PopupSrc sprite(int spriteId)
+		{
+			final PopupSrc p = new PopupSrc(null, null, -1);
+			p.spriteId = spriteId;
+			return p;
+		}
+
+		/** "melee", "ranged" or "magic", as the attack code names them. */
+		static PopupSrc style(String kind)
+		{
+			return "ranged".equals(kind) ? RANGED : "magic".equals(kind) ? MAGIC : MELEE;
+		}
+
+		String key()
+		{
+			return spriteId > 0 ? "p:" + spriteId : skill != null ? "s:" + skill : god != null ? "g:" + god : "i:" + itemId;
 		}
 	}
 
@@ -527,11 +632,13 @@ public class BattleMagePlugin extends Plugin
 	 * Floats "OVERLOAD AVERTED" (or depletion, or critical) up the PKP popup column, in that
 	 * state's own colour, when a buffer, a save item or the Ring of life stops it.
 	 */
-	private void noteAverted(int which)
+	private void noteAverted(int which, PopupSrc src)
 	{
+		noteCause(src);
 		if (which == AVERTED_OVERLOAD || which == AVERTED_DEPLETION)
 		{
-			bondFx(BondFx.AVERTED);
+			// the X-Ray motes in the averted state's own colour, like a saved charge's shards
+			bondFx(BondFx.AVERTED, which == AVERTED_OVERLOAD ? look.overloadColor() : look.depletedColor());
 		}
 		if (!look.pkpPopupsEnabled())
 		{
@@ -562,7 +669,7 @@ public class BattleMagePlugin extends Plugin
 				c = look.criticalColor();
 				break;
 		}
-		pkpPopups.add(new PkpPopup(0, System.currentTimeMillis(), c, text));
+		addPopup(new PkpPopup(0, System.currentTimeMillis(), c, text, src));
 		if (pkpPopups.size() > 12)
 		{
 			pkpPopups.remove(0);
@@ -692,7 +799,7 @@ public class BattleMagePlugin extends Plugin
 	/** The latest release went off on its own (a worn amulet stopping a state): the bolt leaves the player. */
 	private boolean zapFromPlayer;
 	/** Where the PKP bar was last drawn, for the release bolt to aim at. */
-	private java.awt.Rectangle barScreenBounds;
+	private Rectangle barScreenBounds;
 	private int freezeAttacks;
 	/** Freeze granted but not started yet - it begins on the next attack or cast, not when it was granted. */
 	private int pendingFreezeSeconds;
@@ -838,9 +945,10 @@ public class BattleMagePlugin extends Plugin
 		overlayManager.add(spellBlockOverlay);
 		overlayManager.add(onboardingOverlay);
 		overlayManager.add(factionlessBlackout);
+		overlayManager.add(criticalBlackout);
 		overlayManager.add(beginHintOverlay);
 		beginHintOverlay.start();
-		log.info("[BATTLE-MAGE] Crests: {}", FactionSigils.crestReport());
+		log.info(Txt.t("q1h"), FactionSigils.crestReport());
 
 		// Finishing the oath flow (Lock-in, plus the one-time side-panel tip) makes the bar appear,
 		// and the player is ordained into the god's service with that god's emote and effect.
@@ -863,6 +971,8 @@ public class BattleMagePlugin extends Plugin
 		eventBus.register(lunarBlessings);
 		lunarBlessings.setOnBlessed(this::blessed);
 		lunarBlessings.setMixFromSaradomin(this::isSaradominMate);
+		lunarBlessings.setWearsBearhead(this::wearsBearhead);
+		lunarBlessings.setOnFury(this::mateFury);
 		partySync.setOnOrdain(this::ordainOn);
 		eventBus.register(cowbellRing);
 		// RuneLite's own party data: names, stats, spec, run energy, inventory, gear, prayers, rune
@@ -897,7 +1007,6 @@ public class BattleMagePlugin extends Plugin
 					clientThread.invoke(() -> noteLevelUp("Magic", 88, skillColor(Skill.MAGIC)));
 				}
 			}, partyBoxWithBonds());
-		panel.setOpenOath(() -> clientThread.invoke(() -> openOnboarding(false)));
 		panel.setOpenRenewal(() -> clientThread.invoke(this::openRenewal));
 		panel.setOnTithesHover(this::tithesChoir);
 		panel.setOnTithesClick(this::tithesClicked);
@@ -938,7 +1047,7 @@ public class BattleMagePlugin extends Plugin
 		caster.setAnimation(VENGEANCE_OTHER_CAST_ANIM);
 		caster.setAnimationFrame(0);
 		executor.schedule(() -> clientThread.invoke(() -> ordain(faction)),
-			VENGEANCE_LAND_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+			VENGEANCE_LAND_MS, TimeUnit.MILLISECONDS);
 	}
 
 	/** The nearest Wise Old Man within reach of the player, or null. */
@@ -1020,11 +1129,9 @@ public class BattleMagePlugin extends Plugin
 			return;
 		}
 		final String[] tips = {
-			"Hold <col=ffffff>Alt</col> and drag your PKP bar or PKP orb to move it anywhere on screen.",
-			"<col=ffffff>Shift + right-click</col> the PKP bar or orb to change where your PKP gains and losses"
-				+ " appear. The orb can also be flipped and resized.",
-			"Switch between the HUD bar and the in-game orb with the <col=ffffff>PKP Style</col> slider in the"
-				+ " Battle Mage side panel, and restyle either with <col=ffffff>Customize appearance</col>.",
+			Txt.t("q1i"),
+			Txt.t("q1j"),
+			Txt.t("q1k"),
 		};
 		for (int i = 0; i < tips.length; i++)
 		{
@@ -1033,9 +1140,9 @@ public class BattleMagePlugin extends Plugin
 			{
 				if (oath.isSworn() && client.getGameState() == GameState.LOGGED_IN)
 				{
-					client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=7f1fff>Battle Mage Mode:</col> " + tip, null);
+					client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", Txt.t("q1l") + tip, null);
 				}
-			}), TIP_GAP_MS * (i + 2), java.util.concurrent.TimeUnit.MILLISECONDS);
+			}), TIP_GAP_MS * (i + 2), TimeUnit.MILLISECONDS);
 		}
 	}
 
@@ -1160,7 +1267,7 @@ public class BattleMagePlugin extends Plugin
 			{
 				after.run();
 			}
-		}), DENOUNCE_AFTER_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+		}), DENOUNCE_AFTER_MS, TimeUnit.MILLISECONDS);
 	}
 
 	/** Pause after the denouncing before he raises his hands again, in milliseconds. */
@@ -1188,8 +1295,8 @@ public class BattleMagePlugin extends Plugin
 				oath.setCeremony(false);
 				oath.swear(Faction.FACTIONLESS);
 				beginReveal();
-			}), VENGEANCE_AFTER_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
-		}), VENGEANCE_PAUSE_MS, java.util.concurrent.TimeUnit.MILLISECONDS));
+			}), VENGEANCE_AFTER_MS, TimeUnit.MILLISECONDS);
+		}), VENGEANCE_PAUSE_MS, TimeUnit.MILLISECONDS));
 	}
 
 	/** Set once the "how to begin" chat line has been shown this session. */
@@ -1212,7 +1319,7 @@ public class BattleMagePlugin extends Plugin
 	}
 
 	/** Every 10 seconds: leaves the party after half an hour at the login screen. */
-	@net.runelite.client.task.Schedule(period = 10, unit = java.time.temporal.ChronoUnit.SECONDS)
+	@Schedule(period = 10, unit = ChronoUnit.SECONDS)
 	public void checkPartyIdle()
 	{
 		partySync.checkIdle(client.getGameState());
@@ -1227,8 +1334,7 @@ public class BattleMagePlugin extends Plugin
 		}
 		beginHintShown = true;
 		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
-			"<col=7f1fff>Battle-Mage Mode:</col> ring your Cowbell amulet south of the Wise Old Man"
-				+ " in Draynor Village to begin.", null);
+			Txt.t("q1m"), null);
 	}
 
 	/** Opens the oath screen over the game view. */
@@ -1295,7 +1401,7 @@ public class BattleMagePlugin extends Plugin
 			}
 			navIconFaction = f;
 			navButton = NavigationButton.builder()
-				.tooltip(f == null ? "Battle-Mage Mode" : "Battle-Mage Mode - " + rules.lore(f).displayName)
+				.tooltip(f == null ? "Battle-Mage Mode" : Txt.t("q1n") + rules.lore(f).displayName)
 				.icon(BattleMagePanel.navIcon(f))
 				.priority(7)
 				.panel(panel)
@@ -1314,7 +1420,7 @@ public class BattleMagePlugin extends Plugin
 		clientToolbar.openPanel(button);
 	}
 
-	private volatile java.util.concurrent.ScheduledFuture<?> tithesChoirTask;
+	private volatile ScheduledFuture<?> tithesChoirTask;
 	private volatile long tithesChoirStartMs;
 	private int tithesGrain;
 
@@ -1337,7 +1443,7 @@ public class BattleMagePlugin extends Plugin
 		}
 		tithesChoirStartMs = System.currentTimeMillis();
 		tithesChoirTask = executor.scheduleAtFixedRate(this::playTithesGrain, 0, Sfx.TITHES_GRAIN_MS,
-			java.util.concurrent.TimeUnit.MILLISECONDS);
+			TimeUnit.MILLISECONDS);
 	}
 
 	private void playTithesGrain()
@@ -1371,7 +1477,7 @@ public class BattleMagePlugin extends Plugin
 			for (Player p : client.getPlayers())
 			{
 				final String key = p == null || p.getName() == null ? null
-					: net.runelite.client.util.Text.standardize(p.getName());
+					: Text.standardize(p.getName());
 				if (key != null && baldMatesSaved.containsKey(key))
 				{
 					unBald(p.getPlayerComposition(), baldMatesSaved.get(key));
@@ -1393,10 +1499,13 @@ public class BattleMagePlugin extends Plugin
 		eventBus.unregister(lunarBlessings);
 		lunarBlessings.setOnBlessed(null);
 		lunarBlessings.setMixFromSaradomin(null);
+		lunarBlessings.setWearsBearhead(null);
+		lunarBlessings.setOnFury(null);
 		partySync.setOnOrdain(null);
 		clientThread.invoke(deathSignposts::clear);
 		overlayManager.remove(factionlessBlackout);
-		factionlessBarred = java.util.Collections.emptyList();
+		overlayManager.remove(criticalBlackout);
+		factionlessBarred = Collections.emptyList();
 		clientThread.invoke(cowbellRing::clear);
 		partySync.setOnChange(null);
 		partySync.stop();
@@ -1564,11 +1673,18 @@ public class BattleMagePlugin extends Plugin
 
 		// 2d. CRITICAL OVERLOAD: every teleport option is removed, in the inventory and on worn
 		//     equipment alike, leaving the exempt item (the Cowbell amulet) as the only way out.
-		final int teleItemId = criticalOverloadActive() ? resolveItemId(event) : -1;
-		if (teleItemId > 0 && isTeleportActionEntry(option) && !isRestrictionExemptItem(teleItemId))
+		//     A worn slot doesn't always say which item is in it, so the bell is also known by name:
+		//     worn or carried, its teleport stays.
+		if (criticalOverloadActive() && isTeleportActionEntry(option))
 		{
-			removeEntry(me);
-			return;
+			final int teleItemId = resolveItemId(event);
+			final boolean bell = isRestrictionExemptItem(teleItemId) || isCowbell(teleItemId)
+				|| exemptNameMatches(me.getTarget());
+			if (!bell && (teleItemId > 0 || isWornEquipmentEntry(me)))
+			{
+				removeEntry(me);
+				return;
+			}
 		}
 
 		// 2c. pacifist gear: while any pacifist item is worn, the Attack option is removed from all
@@ -2228,7 +2344,7 @@ public class BattleMagePlugin extends Plugin
 	}
 
 	/** Is any of these items worn right now? */
-	private boolean wearingAny(java.util.Collection<String> names)
+	private boolean wearingAny(Collection<String> names)
 	{
 		final Set<String> worn = wornNames();
 		for (String n : names)
@@ -2349,6 +2465,7 @@ public class BattleMagePlugin extends Plugin
 	/** Applies a consumable's PKP restore + configured delta/effects (poison-adjusted). */
 	private void applyConsumable(int itemId)
 	{
+		noteCause(PopupSrc.item(itemId, PopupSrc.CONSUMABLE));
 		noteAlcohol(itemId);
 		if (isSnowyKnightMix(itemId))
 		{
@@ -2389,7 +2506,7 @@ public class BattleMagePlugin extends Plugin
 			{
 				addPkp(restore);
 			}
-			notePkpChange(pkp - beforeFood);
+			notePkpChange(pkp - beforeFood, PopupSrc.item(itemId, PopupSrc.CONSUMABLE));
 		}
 
 		// configurable consumable effects (same machinery as spec weapons: PKP delta + freeze/immunity/gamble)
@@ -2482,7 +2599,7 @@ public class BattleMagePlugin extends Plugin
 	{
 		// your thrall leaving ends the Beads of the dead effect
 		if (thrallKind != null && event.getMessage() != null
-			&& event.getMessage().toLowerCase(Locale.ROOT).contains("thrall returns to the grave"))
+			&& event.getMessage().toLowerCase(Locale.ROOT).contains(Txt.t("q1o")))
 		{
 			thrallKind = null;
 		}
@@ -2519,7 +2636,7 @@ public class BattleMagePlugin extends Plugin
 		}
 		String plain = msg.replaceAll("<[^>]*>", "");
 		// confirm a real sip; an empty Tea flask gives a different message and so never applies the effect
-		if (plain.toLowerCase(Locale.ROOT).contains("tea is so refreshing")
+		if (plain.toLowerCase(Locale.ROOT).contains(Txt.t("q1p"))
 			&& System.currentTimeMillis() - pendingTeaMs < 4000L)
 		{
 			int id = pendingTeaItemId;
@@ -2561,7 +2678,7 @@ public class BattleMagePlugin extends Plugin
 			{
 				autocastLockWarnMs = now;
 				client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
-					"<col=7f1fff>Battle Mage Mode:</col> <col=ff2a2a>Autocasting is not allowed. Turn it off in the combat tab to use your items and attack.</col>", null);
+					Txt.t("q1q"), null);
 			}
 			return;
 		}
@@ -2796,8 +2913,9 @@ public class BattleMagePlugin extends Plugin
 				{
 					cost = (int) Math.round(cost * beadMagicPercent / 100.0);
 				}
+				castSrc = PopupSrc.MAGIC;
 				applyCast(withPoison(cost));
-				notePkpChange(pkp - before);
+				notePkpChange(pkp - before, castSrc);
 				lastCombatMs = System.currentTimeMillis();
 				return;
 			}
@@ -2969,8 +3087,8 @@ public class BattleMagePlugin extends Plugin
 		{
 			configManager.setConfiguration(Oath.GROUP, KEY_CANNON_FIRST, true);
 		}
-		combatNotice.remind("The Dwarf Multicannon is a window, not an unlock. You may place one while your Ranged is under "
-			+ rules.cannonMaxRangedLevel(oath.getFaction()) + "; afterwards it becomes an over-priced souvenir.", KEY_CANNON_OFF);
+		combatNotice.remind(Txt.t("q1r")
+			+ rules.cannonMaxRangedLevel(oath.getFaction()) + Txt.t("q1s"), KEY_CANNON_OFF);
 	}
 
 	/** Hitpoints at or above this after a death mean the player has respawned. */
@@ -3031,7 +3149,7 @@ public class BattleMagePlugin extends Plugin
 		if (panel != null && (before <= 0 || lockedNow != (before >= CombatGate.LOCK_COMBAT)
 			|| renewNow != (before >= CombatGate.RENEW_COMBAT)))
 		{
-			javax.swing.SwingUtilities.invokeLater(panel::rebuild);
+			SwingUtilities.invokeLater(panel::rebuild);
 		}
 	}
 
@@ -3052,9 +3170,8 @@ public class BattleMagePlugin extends Plugin
 			return;
 		}
 		configManager.setConfiguration(Oath.GROUP, KEY_RENEW_SEEN, true);
-		combatNotice.remind("Combat Level " + CombatGate.RENEW_COMBAT + ". The Wise Old Man has no more to teach you: "
-			+ "renew your oath to " + oath.getFaction().getDisplayName()
-			+ " from Select faction in the side panel, wherever you stand.", KEY_RENEW_OFF);
+		combatNotice.remind("Combat Level " + CombatGate.RENEW_COMBAT + Txt.t("q1t") + oath.getFaction().getDisplayName()
+			+ Txt.t("q1u"), KEY_RENEW_OFF);
 	}
 
 	/** Queues a level-up card (themed to the skill); cards display one at a time from the top-right. */
@@ -3067,7 +3184,7 @@ public class BattleMagePlugin extends Plugin
 		}
 	}
 
-	java.util.List<LevelCard> getLevelCards()
+	List<LevelCard> getLevelCards()
 	{
 		return levelCards;
 	}
@@ -3126,26 +3243,26 @@ public class BattleMagePlugin extends Plugin
 		// a worn Shaman mask: taking damage has a chance to restore PKP, toward the maximum only (like a
 		// block: it never overloads you)
 		if (local != null && event.getActor() == local && h.getAmount() > 0
-			&& h.getHitsplatType() != net.runelite.api.HitsplatID.HEAL && rules.isActive() && oath.isSworn())
+			&& h.getHitsplatType() != HitsplatID.HEAL && rules.isActive() && oath.isSworn())
 		{
 			int hitChance = setActionChance("hitRestore");
 			if (hitChance > 0 && stateSaveRng.nextInt(100) < hitChance && pkp < effectiveMax() && !isPkpFrozen())
 			{
 				double before = pkp;
 				addPkp(Math.min(moonScale(setActionAmount("hitRestore")), effectiveMax() - pkp));
-				notePkpChange(pkp - before);
+				notePkpChange(pkp - before, null);
 			}
 		}
 
 		// in the Blood Moon's chamber, damage you take also takes that much PKP (down to empty, never
 		// into depletion)
 		if (local != null && event.getActor() == local && moon == MoonsOfPeril.Moon.BLOOD
-			&& h.getAmount() > 0 && h.getHitsplatType() != net.runelite.api.HitsplatID.HEAL
+			&& h.getAmount() > 0 && h.getHitsplatType() != HitsplatID.HEAL
 			&& pkp > 0 && !isPkpFrozen())
 		{
 			double before = pkp;
 			setPkp(Math.max(0, pkp - h.getAmount()), true, false);
-			notePkpChange(pkp - before);
+			notePkpChange(pkp - before, null);
 		}
 	}
 
@@ -3176,6 +3293,8 @@ public class BattleMagePlugin extends Plugin
 		}
 		lastSprite.put(fam, pendingCastSprite);
 		noteCast(fam, spell, pendingCastSprite);
+		// every cast shows the Magic icon
+		castSrc = PopupSrc.MAGIC;
 		double before = pkp;
 		int cost = costForSpell(spell);
 		// the Elemental tiara: an elemental spell of a different element from the last cast is free,
@@ -3206,7 +3325,7 @@ public class BattleMagePlugin extends Plugin
 		// Zaros's Empty Lord's Will: Ancient Magicks cost 25% less
 		if (cost > 0 && bonds.active(Faction.ZAROS, 2) && spell != null)
 		{
-			Set<String> groups = spellGroupsBySpell.get(spell.trim().toLowerCase(Locale.ROOT));
+			Set<String> groups = spellGroupsBySpell.get(lc(spell));
 			if (groups != null && groups.contains("ancient"))
 			{
 				cost = (int) Math.round(cost * 0.75);
@@ -3226,7 +3345,7 @@ public class BattleMagePlugin extends Plugin
 		applyCast(withPoison(cost), spell);
 		castBufferExtra = 0;
 		noteThrallCast(spell);
-		notePkpChange(pkp - before);
+		notePkpChange(pkp - before, castSrc);
 		lastCombatMs = now;
 	}
 
@@ -3267,7 +3386,7 @@ public class BattleMagePlugin extends Plugin
 	private static final String SHIELD_PKP_OFF_KEY = "shieldPkpOff";
 
 	/** Shields (canonical item ids) the player has switched to earn and cost nothing on a block. */
-	private final Set<Integer> shieldPkpOff = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	private final Set<Integer> shieldPkpOff = ConcurrentHashMap.newKeySet();
 
 	/** Has the player switched this shield's block PKP off? */
 	private boolean isShieldPkpOff(int itemId)
@@ -3285,12 +3404,12 @@ public class BattleMagePlugin extends Plugin
 			shieldPkpOff.add(id);
 		}
 		configManager.setConfiguration(BattleMageConfig.GROUP, SHIELD_PKP_OFF_KEY,
-			shieldPkpOff.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")));
+			shieldPkpOff.stream().map(String::valueOf).collect(Collectors.joining(",")));
 		ItemComposition comp = itemManager.getItemComposition(id);
 		String name = comp == null ? "Shield" : comp.getName();
 		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
-			"<col=7f1fff>Battle-Mage Mode:</col> " + name + " blocks "
-				+ (off ? "no longer move your PKP." : "move your PKP again."), null);
+			Txt.t("q1v") + name + " blocks "
+				+ (off ? Txt.t("q1w") : Txt.t("q1x")), null);
 	}
 
 	/** Reads the switched-off shields back from the config. */
@@ -3408,7 +3527,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			addPkp(Math.min(gain, effectiveMax() - pkp));
 		}
-		notePkpChange(pkp - before);
+		notePkpChange(pkp - before, PopupSrc.BLOCK);
 	}
 
 	/**
@@ -3437,10 +3556,11 @@ public class BattleMagePlugin extends Plugin
 		{
 			gain = stateSaveRng.nextBoolean() ? gamble : -gamble;
 		}
-		// worn melee bonus (Fighter torso) adds to a hit that earns PKP, never to one that costs it
+		// worn melee bonus adds to (or, negative like the Fighter torso's, takes from) a hit that earns
+		// PKP, never one that costs it, and never turns a gain into a loss
 		if (gain > 0)
 		{
-			gain += wornMeleeBonus;
+			gain = Math.max(0, gain + wornMeleeBonus);
 		}
 		// a set (Void melee with the Void knight mace) may double a hit's gain
 		int dbl = gain > 0 ? setActionChance("doubleMeleeGain") : 0;
@@ -3550,7 +3670,7 @@ public class BattleMagePlugin extends Plugin
 		// threw for them
 		if (rules.illegalRepeatActions() && attackingNow() && isOverloaded() && !neverOverload)
 		{
-			fireCriticalOverload(kind + " attack while overloaded");
+			fireCriticalOverload(kind + Txt.t("q1y"));
 		}
 		double beforeAttack = pkp;
 		// an armed freeze starts here, before any PKP moves, so this attack's gain is the one it cancels
@@ -3574,7 +3694,7 @@ public class BattleMagePlugin extends Plugin
 		if (!nowOverloaded && !neverOverload && wornBufferOverload + setBufferOverload > 0 && !isPkpFrozen() && !overloadImmune()
 			&& !overloadActive && rules.bigMoveTriggers() && gain > 2 * Math.max(0, effectiveMax() - pkp))
 		{
-			noteAverted(AVERTED_OVERLOAD);
+			noteAverted(AVERTED_OVERLOAD, attackSrc(kind));
 		}
 		if (neverOverload)
 		{
@@ -3584,14 +3704,14 @@ public class BattleMagePlugin extends Plugin
 		if (nowOverloaded && !overloadActive && rollStateSave(SAVE_OVERLOAD))
 		{
 			nowOverloaded = false;
-			noteAverted(AVERTED_OVERLOAD);
+			noteAverted(AVERTED_OVERLOAD, attackSrc(kind));
 		}
 		// Zamorak's Bloodlust: a fresh overload has a 25% chance not to happen
 		if (nowOverloaded && !overloadActive && bonds.active(Faction.ZAMORAK, 1) && stateSaveRng.nextInt(100) < 25)
 		{
 			nowOverloaded = false;
-			noteAverted(PREVENTED_OVERLOAD);
-			bondSay("Bloodlust: the overload didn't take hold.");
+			noteAverted(PREVENTED_OVERLOAD, PopupSrc.god(Faction.ZAMORAK));
+			bondSay(Txt.t("q1z"));
 			bondFx(BondFx.BLOODLUST);
 		}
 		// a worn Cowbell amulet with PKP in its empty-side store Exhumes it to stop the overload
@@ -3615,7 +3735,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			setPkp(effectiveMax(), false);
 		}
-		notePkpChange(pkp - beforeAttack);
+		notePkpChange(pkp - beforeAttack, attackSrc(kind));
 		consumeImmunityAttacks();
 		lastCombatMs = System.currentTimeMillis();
 	}
@@ -3654,10 +3774,13 @@ public class BattleMagePlugin extends Plugin
 		boolean saved = criticalOverloadSavedQuiet();
 		if (saved)
 		{
-			noteAverted(AVERTED_CRITICAL);
+			noteAverted(AVERTED_CRITICAL, PopupSrc.item(criticalSaveItemId));
 		}
 		return saved;
 	}
+
+	/** The worn item that last spared you Critical Overload, for its popup's picture. */
+	private int criticalSaveItemId = -1;
 
 	private boolean criticalOverloadSavedQuiet()
 	{
@@ -3684,6 +3807,7 @@ public class BattleMagePlugin extends Plugin
 				continue;
 			}
 			criticalSaveReadyAt.put(name, now + cooldown * 1000L);
+			criticalSaveItemId = item.getId();
 			announceCriticalSave(item.getId());
 			return true;
 		}
@@ -3714,8 +3838,8 @@ public class BattleMagePlugin extends Plugin
 	{
 		ItemComposition comp = itemManager.getItemComposition(itemId);
 		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
-			"<col=7f1fff>Battle-Mage Mode:</col> your " + (comp == null ? "ring" : comp.getName())
-				+ " spares you from Critical Overload.", null);
+			Txt.t("q20") + (comp == null ? "ring" : comp.getName())
+				+ Txt.t("q21"), null);
 	}
 
 	/** Raise the ILLEGAL BEHAVIOR warning and keep it pinned while in combat. */
@@ -3836,13 +3960,14 @@ public class BattleMagePlugin extends Plugin
 		randomPkpSwings();
 		baldLook();
 		godBondsTick();
+		noteStateAlerts();
 	}
 
 	// ============================================================ god bonds
 
 	private void bondSay(String text)
 	{
-		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=7f1fff>Battle Mage Mode:</col> " + text, null);
+		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", Txt.t("q1l") + text, null);
 	}
 
 	/** Every client tick: who's bonded, and each god's bonus that runs on its own. Client thread. */
@@ -3902,7 +4027,7 @@ public class BattleMagePlugin extends Plugin
 				{
 					final double before = pkp;
 					setPkp(to, false, false);
-					notePkpChange(pkp - before);
+					notePkpChange(pkp - before, PopupSrc.god(Faction.GUTHIX));
 					bondFx(BondFx.EQUILIBRIUM);
 				}
 			}
@@ -3935,7 +4060,7 @@ public class BattleMagePlugin extends Plugin
 		if (oath.getFaction() == Faction.GUTHIX)
 		{
 			int n = 1;
-			for (PartySync.Mate m : partySync.inParty() ? partySync.mates() : java.util.Collections.<PartySync.Mate>emptyList())
+			for (PartySync.Mate m : partySync.inParty() ? partySync.mates() : Collections.<PartySync.Mate>emptyList())
 			{
 				if (!m.self && m.loggedIn && m.faction == Faction.GUTHIX)
 				{
@@ -3959,8 +4084,7 @@ public class BattleMagePlugin extends Plugin
 				n++;
 			}
 		}
-		// (the test board can force the Bond with no Guthix follower about: treat that as one)
-		return snap.of(Faction.GUTHIX).isEmpty() ? 1 : Math.min(3, n);
+		return Math.min(3, n);
 	}
 
 	/** Who counts toward each god's bond right now. Any thread. */
@@ -3985,8 +4109,8 @@ public class BattleMagePlugin extends Plugin
 			return false;
 		}
 		shieldReadyMs = now + 12000L;
-		noteAverted(PREVENTED_DEPLETION);
-		bondSay("Shield of Faith stopped a Depletion.");
+		noteAverted(PREVENTED_DEPLETION, PopupSrc.god(Faction.SARADOMIN));
+		bondSay(Txt.t("q22"));
 		bondFx(BondFx.SHIELD_OF_FAITH);
 		return true;
 	}
@@ -3997,6 +4121,16 @@ public class BattleMagePlugin extends Plugin
 	/** How long "CHARGE SAVED" shows above a prevention sticker (ms). */
 	static final long CHARGE_SAVED_MS = 1600L;
 
+	/** When an overload [0] or depletion [1] prevention charge was last used up (ms), for the "-1". */
+	private final long[] chargeUsedMs = new long[2];
+
+	/** When this kind of prevention sticker last lost a charge (0 if never). */
+	long chargeUsedAt(EffectKind kind)
+	{
+		return kind == EffectKind.OVERLOAD_IMMUNE ? chargeUsedMs[0]
+			: kind == EffectKind.DEPLETION_IMMUNE ? chargeUsedMs[1] : 0L;
+	}
+
 	/** When this kind of prevention sticker last had a charge saved (0 if never). */
 	long chargeSavedAt(EffectKind kind)
 	{
@@ -4005,25 +4139,39 @@ public class BattleMagePlugin extends Plugin
 	}
 
 	/** Bond procs still playing on your X-Ray ring. */
-	private final java.util.concurrent.ConcurrentLinkedDeque<BondFx.Fired> bondFxFired =
-		new java.util.concurrent.ConcurrentLinkedDeque<>();
+	private final ConcurrentLinkedDeque<BondFx.Fired> bondFxFired =
+		new ConcurrentLinkedDeque<>();
 
 	/** A bond or pact just fired: flash it on your X-Ray aura. */
 	private void bondFx(BondFx fx)
+	{
+		bondFx(fx, null);
+	}
+
+	private void bondFx(BondFx fx, Color colour)
 	{
 		final long now = System.currentTimeMillis();
 		bondFxFired.removeIf(f -> now - f.atMs > BondFx.LIFE_MS);
 		if (bondFxFired.size() < 12)
 		{
-			bondFxFired.add(new BondFx.Fired(fx, now));
+			bondFxFired.add(new BondFx.Fired(fx, now, colour));
 		}
 	}
 
+	/**
+	 * Bloodlust kept a prevention charge: the X-Ray aura's shards in that charge's colour. The words
+	 * "CHARGE SAVED" go over the charge's own badge only (EffectTimerOverlay), never by the bar or orb.
+	 */
+	private void chargeSaved(boolean overload)
+	{
+		bondFx(BondFx.CHARGE_SAVED, overload ? look.overloadColor() : look.depletedColor());
+	}
+
 	/** The bond procs still playing (read by the aura overlay). */
-	java.util.List<BondFx.Fired> bondFxPlaying()
+	List<BondFx.Fired> bondFxPlaying()
 	{
 		final long now = System.currentTimeMillis();
-		final java.util.List<BondFx.Fired> out = new ArrayList<>();
+		final List<BondFx.Fired> out = new ArrayList<>();
 		for (BondFx.Fired f : bondFxFired)
 		{
 			if (now - f.atMs <= BondFx.LIFE_MS)
@@ -4050,7 +4198,7 @@ public class BattleMagePlugin extends Plugin
 			accordStreak = 0;
 			accordReadyMs = now + 12000L;
 			freezeUntilMs = Math.max(freezeUntilMs, now + 4000L);
-			bondSay("Ancient Accord: three casts in a row - your PKP is frozen for 4 seconds.");
+			bondSay(Txt.t("q23"));
 			bondFx(BondFx.ANCIENT_ACCORD);
 		}
 	}
@@ -4079,7 +4227,7 @@ public class BattleMagePlugin extends Plugin
 		lapseIdleImmunityAttacks(now);
 		depletionImmuneAttacks = Math.min(depletionImmuneAttacks + 1, MAX_PREVENTION_STACKS);
 		immunityAttacksExpireMs = now + IMMUNITY_ATTACKS_IDLE_MS;
-		bondSay("Sanctuary: an ally was Depleted, so your next spell can't deplete you.");
+		bondSay(Txt.t("q24"));
 		bondFx(BondFx.SANCTUARY);
 	}
 
@@ -4093,8 +4241,25 @@ public class BattleMagePlugin extends Plugin
 		furyReadyMs = now + 12000L;
 		final double before = pkp;
 		setPkp(Math.max(0, pkp - 33), false, false);
-		notePkpChange(pkp - before);
+		notePkpChange(pkp - before, PopupSrc.god(Faction.ZAMORAK));
 		bondFx(BondFx.CHAIN_FURY);
+		if (oath.getFaction() == Faction.ZAMORAK && partySync.inParty())
+		{
+			lunarBlessings.sendFury();
+		}
+	}
+
+	/** Seconds taken off your Chain Fury cooldown when another follower of Zamorak's goes off. */
+	private static final long FURY_SHARED_MS = 2_000L;
+
+	/** Another follower of Zamorak in your group had Chain Fury go off: yours comes back 2 s sooner. */
+	private void mateFury(long memberId)
+	{
+		if (!oath.isSworn() || !rules.isActive() || oath.getFaction() != Faction.ZAMORAK || !isFactionMate(memberId, Faction.ZAMORAK))
+		{
+			return;
+		}
+		furyReadyMs -= FURY_SHARED_MS;
 	}
 
 	/**
@@ -4124,7 +4289,7 @@ public class BattleMagePlugin extends Plugin
 			equalArmsStyles.clear();
 			equalArmsLeft = 2;
 			equalArmsReadyMs = now + 12000L;
-			bondSay("Equal Arms: your PKP is frozen for your next 2 attacks.");
+			bondSay(Txt.t("q25"));
 			bondFx(BondFx.EQUAL_ARMS);
 		}
 		return frozen;
@@ -4142,7 +4307,7 @@ public class BattleMagePlugin extends Plugin
 	private void baldLook()
 	{
 		final Player me = client.getLocalPlayer();
-		final net.runelite.api.PlayerComposition comp = me == null ? null : me.getPlayerComposition();
+		final PlayerComposition comp = me == null ? null : me.getPlayerComposition();
 		if (comp == null)
 		{
 			return;
@@ -4166,8 +4331,8 @@ public class BattleMagePlugin extends Plugin
 		baldWorn = bald;
 		baldMates();
 		final int[] ids = comp.getEquipmentIds();
-		final int head = net.runelite.api.kit.KitType.HEAD.getIndex();
-		final int hair = net.runelite.api.kit.KitType.HAIR.getIndex();
+		final int head = KitType.HEAD.getIndex();
+		final int hair = KitType.HAIR.getIndex();
 		if (ids == null || ids.length <= Math.max(head, hair))
 		{
 			return;
@@ -4177,7 +4342,7 @@ public class BattleMagePlugin extends Plugin
 			restoreLook(comp);
 			return;
 		}
-		final int baldHair = net.runelite.api.PlayerComposition.KIT_OFFSET
+		final int baldHair = PlayerComposition.KIT_OFFSET
 			+ (comp.getGender() == 1 ? BALD_KIT_B : BALD_KIT_A);
 		if (ids[head] == 0 && ids[hair] == baldHair)
 		{
@@ -4207,9 +4372,9 @@ public class BattleMagePlugin extends Plugin
 			{
 				continue;
 			}
-			final String key = net.runelite.client.util.Text.standardize(p.getName());
+			final String key = Text.standardize(p.getName());
 			final PartySync.Mate m = mates.get(key);
-			final net.runelite.api.PlayerComposition comp = p.getPlayerComposition();
+			final PlayerComposition comp = p.getPlayerComposition();
 			if (comp == null)
 			{
 				continue;
@@ -4233,16 +4398,16 @@ public class BattleMagePlugin extends Plugin
 	}
 
 	/** Makes a look bald with no helmet; returns its real head and hair slots, or null if already bald. */
-	private static int[] makeBald(net.runelite.api.PlayerComposition comp)
+	private static int[] makeBald(PlayerComposition comp)
 	{
 		final int[] ids = comp.getEquipmentIds();
-		final int head = net.runelite.api.kit.KitType.HEAD.getIndex();
-		final int hair = net.runelite.api.kit.KitType.HAIR.getIndex();
+		final int head = KitType.HEAD.getIndex();
+		final int hair = KitType.HAIR.getIndex();
 		if (ids == null || ids.length <= Math.max(head, hair))
 		{
 			return null;
 		}
-		final int baldHair = net.runelite.api.PlayerComposition.KIT_OFFSET
+		final int baldHair = PlayerComposition.KIT_OFFSET
 			+ (comp.getGender() == 1 ? BALD_KIT_B : BALD_KIT_A);
 		if (ids[head] == 0 && ids[hair] == baldHair)
 		{
@@ -4256,16 +4421,16 @@ public class BattleMagePlugin extends Plugin
 	}
 
 	/** Puts a look's real head and hair back, if it's still the bald one we made. */
-	private static void unBald(net.runelite.api.PlayerComposition comp, int[] saved)
+	private static void unBald(PlayerComposition comp, int[] saved)
 	{
 		if (comp == null || saved == null)
 		{
 			return;
 		}
 		final int[] ids = comp.getEquipmentIds();
-		final int head = net.runelite.api.kit.KitType.HEAD.getIndex();
-		final int hair = net.runelite.api.kit.KitType.HAIR.getIndex();
-		final int baldHair = net.runelite.api.PlayerComposition.KIT_OFFSET
+		final int head = KitType.HEAD.getIndex();
+		final int hair = KitType.HAIR.getIndex();
+		final int baldHair = PlayerComposition.KIT_OFFSET
 			+ (comp.getGender() == 1 ? BALD_KIT_B : BALD_KIT_A);
 		if (ids != null && ids.length > Math.max(head, hair) && ids[head] == 0 && ids[hair] == baldHair)
 		{
@@ -4276,16 +4441,16 @@ public class BattleMagePlugin extends Plugin
 	}
 
 	/** Puts back the real head and hair slots after a bald look, if they are still ours. */
-	private void restoreLook(net.runelite.api.PlayerComposition comp)
+	private void restoreLook(PlayerComposition comp)
 	{
 		if (baldSavedHead < 0 || comp == null)
 		{
 			return;
 		}
 		final int[] ids = comp.getEquipmentIds();
-		final int head = net.runelite.api.kit.KitType.HEAD.getIndex();
-		final int hair = net.runelite.api.kit.KitType.HAIR.getIndex();
-		final int baldHair = net.runelite.api.PlayerComposition.KIT_OFFSET
+		final int head = KitType.HEAD.getIndex();
+		final int hair = KitType.HAIR.getIndex();
+		final int baldHair = PlayerComposition.KIT_OFFSET
 			+ (comp.getGender() == 1 ? BALD_KIT_B : BALD_KIT_A);
 		if (ids != null && ids.length > Math.max(head, hair) && ids[head] == 0 && ids[hair] == baldHair)
 		{
@@ -4317,7 +4482,7 @@ public class BattleMagePlugin extends Plugin
 		// here rather than inside the isPkpFrozen() query, which the overlays call every frame.
 		if (sustainFreezeWeaponId > 0 && !sustainHeld())
 		{
-			endSustainFreeze("no paired action for " + rules.oocThresholdTicks() + " ticks");
+			endSustainFreeze(Txt.t("q26") + rules.oocThresholdTicks() + " ticks");
 		}
 		// ...and once the authored ceiling runs out there is nothing left to sustain.
 		if (sustainFreezeWeaponId > 0 && !isPkpFrozen())
@@ -5460,7 +5625,7 @@ public class BattleMagePlugin extends Plugin
 			{
 				addPkp(up ? swing : -swing);
 			}
-			notePkpChange(pkp - before);
+			notePkpChange(pkp - before, null);
 		}
 		// taken off: forget the timer, so putting it back on waits a full interval again
 		randomPkpLastMs.keySet().retainAll(worn);
@@ -5484,7 +5649,7 @@ public class BattleMagePlugin extends Plugin
 				{
 					if (t.getKey() != null && t.getValue() != null && t.getValue() > 0)
 					{
-						targets.put(t.getKey().trim().toLowerCase(Locale.ROOT), t.getValue());
+						targets.put(lc(t.getKey()), t.getValue());
 					}
 				}
 			}
@@ -5495,13 +5660,13 @@ public class BattleMagePlugin extends Plugin
 				{
 					if (t != null && !t.trim().isEmpty())
 					{
-						free.add(t.trim().toLowerCase(Locale.ROOT));
+						free.add(lc(t));
 					}
 				}
 			}
 			if (!targets.isEmpty() || !free.isEmpty())
 			{
-				into.put(e.getKey().trim().toLowerCase(Locale.ROOT),
+				into.put(lc(e.getKey()),
 					new Object[]{Math.min(100, c.chance), targets, free, c.whenPoisoned});
 			}
 		}
@@ -5558,7 +5723,7 @@ public class BattleMagePlugin extends Plugin
 			{
 				if (n != null && !n.trim().isEmpty())
 				{
-					into.add(n.trim().toLowerCase(Locale.ROOT));
+					into.add(lc(n));
 				}
 			}
 		}
@@ -5649,7 +5814,7 @@ public class BattleMagePlugin extends Plugin
 				{
 					if (n != null && !n.trim().isEmpty())
 					{
-						names.add(n.trim().toLowerCase(Locale.ROOT));
+						names.add(lc(n));
 					}
 				}
 			}
@@ -5714,7 +5879,7 @@ public class BattleMagePlugin extends Plugin
 			{
 				names.add(f.getDisplayName());
 			}
-			java.util.Collections.sort(names);
+			Collections.sort(names);
 			who = "(" + String.join("/", names) + ") ";
 		}
 		if (pieces.size() == 1)
@@ -5724,7 +5889,10 @@ public class BattleMagePlugin extends Plugin
 		}
 		if (min <= 0 || min >= pieces.size())
 		{
-			return who + "Full set: ";
+			// a Barrows set that also needs the Amulet of the Damned: told apart from the plain set's
+			// own "(full set)" bonus
+			final boolean ammy = pieces.stream().anyMatch(p -> p.contains(Txt.t("q27")));
+			return who + (ammy ? Txt.t("q28") : "Full set: ");
 		}
 		return who + (max == min ? "Exactly " + min + " pieces: " : "Any " + min + " pieces: ");
 	}
@@ -5794,7 +5962,7 @@ public class BattleMagePlugin extends Plugin
 		int have = 0;
 		for (Set<String> piece : list)
 		{
-			if (!java.util.Collections.disjoint(piece, worn))
+			if (!Collections.disjoint(piece, worn))
 			{
 				have++;
 			}
@@ -5813,7 +5981,7 @@ public class BattleMagePlugin extends Plugin
 		int have = 0;
 		for (Set<String> piece : (List<Set<String>>) pieces)
 		{
-			if (!java.util.Collections.disjoint(piece, worn))
+			if (!Collections.disjoint(piece, worn))
 			{
 				have++;
 			}
@@ -5899,13 +6067,165 @@ public class BattleMagePlugin extends Plugin
 	void previewPopups()
 	{
 		long now = System.currentTimeMillis();
-		pkpPopups.add(new PkpPopup(25, now, new Color(120, 240, 120)));
-		pkpPopups.add(new PkpPopup(-25, now, new Color(255, 95, 95)));
-		pkpPopups.add(new PkpPopup(0, now, look.overloadColor(), "OVERLOAD AVERTED"));
+		pkpPopups.add(new PkpPopup(25, now, new Color(120, 240, 120), null, PopupSrc.MELEE));
+		pkpPopups.add(new PkpPopup(-25, now, new Color(255, 95, 95), null, PopupSrc.MAGIC));
+		pkpPopups.add(new PkpPopup(0, now, look.overloadColor(), "OVERLOAD AVERTED", PopupSrc.god(Faction.ZAMORAK)));
+		pkpPopups.add(new PkpPopup(0, now, look.depletedColor(), "DEPLETION CLEARED", PopupSrc.RANGED));
 	}
 
-	private void notePkpChange(double delta)
+	/**
+	 * A special attack's crossed swords, or a consumable's own picture (plain: Hitpoints).
+	 */
+	private PopupSrc effectSrc(int itemId)
 	{
+		if (specActivation)
+		{
+			// a special attack: the combat tab's crossed swords, whatever the weapon
+			return PopupSrc.SPECIAL;
+		}
+		return PopupSrc.item(itemId, PopupSrc.CONSUMABLE);
+	}
+
+	/** The picture for the cast being charged: always the Magic icon. */
+	private PopupSrc castSrc = PopupSrc.MAGIC;
+
+	/** A melee or ranged attack's picture: that style's icon. */
+	private PopupSrc attackSrc(String kind)
+	{
+		return PopupSrc.style(kind);
+	}
+
+	/** The newest popup's source and when, so a state it set off can carry the same picture. */
+	private PopupSrc lastPopupSrc;
+	private long lastPopupMs;
+
+	private void addPopup(PkpPopup p)
+	{
+		pkpPopups.add(p);
+		// a popup with no picture (a random swing, say) leaves the last cause standing
+		if (p.src != null)
+		{
+			lastPopupSrc = p.src;
+			lastPopupMs = p.spawnMs;
+		}
+	}
+
+	/** States last frame, so entering one can be called out once. Unprimed until the first look. */
+	private boolean stateAlertsPrimed;
+	private boolean wasOverloaded;
+	private boolean wasDepleted;
+	private boolean wasCritical;
+	private boolean wasOn;
+	private int wasOverAtk;
+	private int wasDepAtk;
+	private long wasOverUntil;
+	private long wasDepUntil;
+
+	/** Something is about to act on your PKP state: later alerts in this moment carry its picture. */
+	private void noteCause(PopupSrc src)
+	{
+		if (src != null)
+		{
+			lastPopupSrc = src;
+			lastPopupMs = System.currentTimeMillis();
+		}
+	}
+
+	/**
+	 * "OVERLOADED", "DEPLETED" and "CRITICALLY OVERLOADED" up the popup column the moment you enter
+	 * that state, with the picture of whatever just moved your PKP into it. Client thread.
+	 */
+	private void noteStateAlerts()
+	{
+		final boolean on = oath.isSworn() && rules.isActive();
+		final boolean o = on && isOverloaded();
+		final boolean d = on && isDepleted();
+		final boolean c = on && criticalOverloadActive();
+		// swearing, breaking an oath or the rules switching on/off isn't a state change worth calling out
+		if (stateAlertsPrimed && on && wasOn && look.pkpPopupsEnabled())
+		{
+			final long now = System.currentTimeMillis();
+			final PopupSrc src = now - lastPopupMs <= 1200L ? lastPopupSrc : null;
+			// entering Overloaded, Depleted or Critical Overload is told on your character (glow and
+			// floating words), not by the bar or the orb
+			// cleared, however it happened: a consumable, a special attack, a bond, or wearing off
+			if (wasCritical && !c)
+			{
+				stateAlert(Txt.t("q29"), look.criticalColor(), src, now);
+			}
+			if (wasOverloaded && !o)
+			{
+				stateAlert("OVERLOAD CLEARED", look.overloadColor(), src, now);
+			}
+			if (wasDepleted && !d)
+			{
+				stateAlert("DEPLETION CLEARED", look.depletedColor(), src, now);
+			}
+			// resistance gained: more prevention charges ("+2"), or a longer prevention timer ("+9s")
+			final String overGain = gained(overloadImmuneAttacks, wasOverAtk, overloadImmuneUntilMs, wasOverUntil, now);
+			if (overGain != null)
+			{
+				stateAlert(Txt.t("q2a") + overGain, look.overloadColor(), src, now);
+			}
+			final String depGain = gained(depletionImmuneAttacks, wasDepAtk, depletionImmuneUntilMs, wasDepUntil, now);
+			if (depGain != null)
+			{
+				stateAlert(Txt.t("q2b") + depGain, look.depletedColor(), src, now);
+			}
+			// PKP frozen: for how long, or for how many attacks
+			final boolean moreAttacks = freezeAttacks > wasFreezeAtk;
+			final boolean longer = freezeUntilMs - Math.max(wasFreezeUntil, now) > 500L;
+			if (moreAttacks || longer)
+			{
+				final String forHow = moreAttacks
+					? freezeAttacks + (freezeAttacks == 1 ? " attack" : " attacks")
+					: Math.round((freezeUntilMs - now) / 1000.0) + "s";
+				stateAlert("PKP FROZEN " + forHow, FROZEN_COLOR, src, now);
+			}
+		}
+		wasFreezeAtk = freezeAttacks;
+		wasFreezeUntil = freezeUntilMs;
+		wasOn = on;
+		wasOverAtk = overloadImmuneAttacks;
+		wasDepAtk = depletionImmuneAttacks;
+		wasOverUntil = overloadImmuneUntilMs;
+		wasDepUntil = depletionImmuneUntilMs;
+		stateAlertsPrimed = client.getGameState() == GameState.LOGGED_IN;
+		wasOverloaded = o;
+		wasDepleted = d;
+		wasCritical = c;
+	}
+
+	private static final Color FROZEN_COLOR = new Color(150, 220, 255);
+	private int wasFreezeAtk;
+	private long wasFreezeUntil;
+
+	/**
+	 * What was gained since last frame, as popup text: "+2" for charges (or attacks), "+9s" for a timer
+	 * made longer (both: "+2, +9s"), or null for nothing gained.
+	 */
+	private static String gained(int count, int wasCount, long until, long wasUntil, long now)
+	{
+		final String n = count > wasCount ? "+" + (count - wasCount) : null;
+		final long extra = until - Math.max(wasUntil, now);
+		final String t = extra > 500L ? "+" + Math.round(extra / 1000.0) + "s" : null;
+		return n != null && t != null ? n + ", " + t : n != null ? n : t;
+	}
+
+	private void stateAlert(String text, Color c, PopupSrc src, long now)
+	{
+		pkpPopups.add(new PkpPopup(0, now, c, text, src));
+		if (pkpPopups.size() > 12)
+		{
+			pkpPopups.remove(0);
+		}
+	}
+
+	private void notePkpChange(double delta, PopupSrc src)
+	{
+		// even a change that rounds to nothing (already at the cap) is what tipped a state, so the
+		// OVERLOADED / DEPLETED alert that follows still gets this weapon or spell
+		noteCause(src);
 		if (!look.pkpPopupsEnabled())
 		{
 			return;
@@ -5924,14 +6244,14 @@ public class BattleMagePlugin extends Plugin
 		{
 			c = d > 0 ? new Color(120, 240, 120) : new Color(255, 95, 95);
 		}
-		pkpPopups.add(new PkpPopup(d, System.currentTimeMillis(), c));
+		addPopup(new PkpPopup(d, System.currentTimeMillis(), c, null, src));
 		if (pkpPopups.size() > 12)
 		{
 			pkpPopups.remove(0);
 		}
 	}
 
-	java.util.List<PkpPopup> pkpPopups()
+	List<PkpPopup> pkpPopups()
 	{
 		return pkpPopups;
 	}
@@ -5968,7 +6288,7 @@ public class BattleMagePlugin extends Plugin
 		}
 	}
 
-	java.util.List<CastCard> castCards()
+	List<CastCard> castCards()
 	{
 		return castCards;
 	}
@@ -6225,15 +6545,15 @@ public class BattleMagePlugin extends Plugin
 	 * The RuneLite party data the side panel's member views show. Not location (COORD) or vengeance:
 	 * nothing here shows them, and location would be sent every tick you walk.
 	 */
-	private static final net.runelite.client.party.PartyDataType[] PARTY_DATA = {
-		net.runelite.client.party.PartyDataType.CHARACTER_NAME,
-		net.runelite.client.party.PartyDataType.ENERGY,
-		net.runelite.client.party.PartyDataType.SPEC,
-		net.runelite.client.party.PartyDataType.INV,
-		net.runelite.client.party.PartyDataType.WORN,
-		net.runelite.client.party.PartyDataType.ACTIVE_PRAYERS,
-		net.runelite.client.party.PartyDataType.RUNE_POUCH,
-		net.runelite.client.party.PartyDataType.QUIVER,
+	private static final PartyDataType[] PARTY_DATA = {
+		PartyDataType.CHARACTER_NAME,
+		PartyDataType.ENERGY,
+		PartyDataType.SPEC,
+		PartyDataType.INV,
+		PartyDataType.WORN,
+		PartyDataType.ACTIVE_PRAYERS,
+		PartyDataType.RUNE_POUCH,
+		PartyDataType.QUIVER,
 	};
 
 	// ============================================================ overlay menus
@@ -6244,15 +6564,15 @@ public class BattleMagePlugin extends Plugin
 	 * RuneLite has added it.
 	 */
 	@Subscribe(priority = -1)
-	public void onMenuOpened(net.runelite.api.events.MenuOpened e)
+	public void onMenuOpened(MenuOpened e)
 	{
-		final net.runelite.api.Point mouse = client.getMouseCanvasPosition();
+		final Point mouse = client.getMouseCanvasPosition();
 		if (mouse == null)
 		{
 			return;
 		}
-		final java.awt.Rectangle orbAt = pkpOrbOverlay.shownBounds();
-		final java.awt.Rectangle barAt = pkpBarShownBounds();
+		final Rectangle orbAt = pkpOrbOverlay.shownBounds();
+		final Rectangle barAt = pkpBarShownBounds();
 		final boolean over = (orbAt != null && orbAt.contains(mouse.getX(), mouse.getY()))
 			|| (barAt != null && barAt.contains(mouse.getX(), mouse.getY()));
 		if (!over)
@@ -6284,9 +6604,9 @@ public class BattleMagePlugin extends Plugin
 		{
 			return;
 		}
-		if (kind == BattleMagePartyBlessing.MIX)
+		if (kind == BattleMagePartyBlessing.MIX || kind == BattleMagePartyBlessing.MIX_BEAR)
 		{
-			mixCleanse(from);
+			mixCleanse(from, kind == BattleMagePartyBlessing.MIX_BEAR);
 			return;
 		}
 		final long now = System.currentTimeMillis();
@@ -6303,17 +6623,17 @@ public class BattleMagePlugin extends Plugin
 			// Guthix's balance: anything that ends an overload or depletion leaves you at half
 			final boolean half = guthixBalance();
 			setPkp(half ? effectiveMax() * 0.5 : 0, false);
-			notePkpChange(pkp - before);
+			notePkpChange(pkp - before, PopupSrc.MAGIC);
 			depletionImmuneAttacks = Math.min(depletionImmuneAttacks + BLESSING_ATTACKS, MAX_PREVENTION_STACKS);
-			text = from + "'s Heal Other: overload and depletion cleared, PKP set to " + (half ? "half" : "0")
-				+ ", and no depletion for your next " + BLESSING_ATTACKS + " attacks.";
+			text = from + Txt.t("q2c") + (half ? "half" : "0")
+				+ Txt.t("q2d") + BLESSING_ATTACKS + " attacks.";
 		}
 		else
 		{
 			overloadImmuneAttacks = Math.min(overloadImmuneAttacks + BLESSING_ATTACKS, MAX_PREVENTION_STACKS);
-			text = from + "'s Vengeance Other: no overload for your next " + BLESSING_ATTACKS + " attacks.";
+			text = from + Txt.t("q2e") + BLESSING_ATTACKS + " attacks.";
 		}
-		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=7f1fff>Battle Mage Mode:</col> " + text, null);
+		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", Txt.t("q1l") + text, null);
 		// an ally's buff landed: Heal Other rises as embers, Vengeance Other bursts as sparks
 		bondFx(kind == BattleMagePartyBlessing.VENGEANCE ? BondFx.SPEC_EFFECT : BondFx.EFFECT_GAINED);
 	}
@@ -6341,7 +6661,8 @@ public class BattleMagePlugin extends Plugin
 		{
 			return;
 		}
-		mixCleanse(null);
+		final Player me = client.getLocalPlayer();
+		mixCleanse(null, me != null && wearsBearhead(me));
 		final long now = System.currentTimeMillis();
 		if (partySync.inParty() && client.getVarbitValue(VarbitID.MULTIWAY_INDICATOR) == 1
 			&& now - mixSentMs >= MIX_SEND_GAP_MS)
@@ -6368,20 +6689,25 @@ public class BattleMagePlugin extends Plugin
 		final double before = pkp;
 		depletedLatch = false;
 		setPkp(0, false);
-		notePkpChange(pkp - before);
-		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=7f1fff>Battle Mage Mode:</col> "
-			+ "Your Snowy knight cleared your depletion.", null);
+		notePkpChange(pkp - before, PopupSrc.item(ItemID.BUTTERFLY_JAR_SNOWY, PopupSrc.CONSUMABLE));
+		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", Txt.t("q2f"), null);
 		bondFx(BondFx.EFFECT_GAINED);
 	}
 
 	/** Is this party member a follower of Saradomin in your group? */
 	private boolean isSaradominMate(long memberId)
 	{
+		return isFactionMate(memberId, Faction.SARADOMIN);
+	}
+
+	/** Is this party member, in your group and logged in, sworn to this god? */
+	private boolean isFactionMate(long memberId, Faction f)
+	{
 		for (PartySync.Mate m : partySync.mates())
 		{
 			if (m.memberId == memberId)
 			{
-				return m.loggedIn && m.faction == Faction.SARADOMIN;
+				return m.loggedIn && m.faction == f;
 			}
 		}
 		return false;
@@ -6410,8 +6736,30 @@ public class BattleMagePlugin extends Plugin
 	 * depletion at 0. A follower of Zamorak only has their depletion cleared. Hidden: a follower of
 	 * Guthix, or anyone in a group with three followers of Guthix, is left at half instead.
 	 */
-	private void mixCleanse(String from)
+	/** Seconds of depletion prevention a Snowy knight mix gives when its drinker wears the Bearhead. */
+	private static final long MIX_BEAR_PREVENTION_MS = 9_000L;
+
+	/** Is this player wearing the Bearhead? (Its Snowy knight mix bonus is never told in a tooltip.) */
+	private boolean wearsBearhead(Player p)
 	{
+		final PlayerComposition comp = p == null ? null : p.getPlayerComposition();
+		if (comp == null)
+		{
+			return false;
+		}
+		final int head = comp.getEquipmentId(KitType.HEAD);
+		final String n = head > 0 ? itemName(head) : null;
+		return n != null && n.equalsIgnoreCase("bearhead");
+	}
+
+	private void mixCleanse(String from, boolean bear)
+	{
+		if (bear)
+		{
+			// the drinker's Bearhead: 9 s of depletion prevention for everyone the mix reached (the longer timer stands)
+			noteCause(PopupSrc.item(ItemID.HUNTER_MIX_SNOWY_1DOSE, PopupSrc.CONSUMABLE));
+			depletionImmuneUntilMs = Math.max(depletionImmuneUntilMs, System.currentTimeMillis() + MIX_BEAR_PREVENTION_MS);
+		}
 		// Saradomin's mix won't lift a follower of Zamorak's overload (or critical overload): only their depletion
 		final boolean clearOver = overloadActive && oath.getFaction() != Faction.ZAMORAK;
 		if (!clearOver && !depletedLatch)
@@ -6437,19 +6785,19 @@ public class BattleMagePlugin extends Plugin
 			to = 0;
 		}
 		setPkp(half ? effectiveMax() * 0.5 : to, false);
-		notePkpChange(pkp - before);
-		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=7f1fff>Battle Mage Mode:</col> "
-			+ (from == null ? "Your" : from + "'s") + " Snowy knight mix cleared your " + what + ".", null);
+		notePkpChange(pkp - before, PopupSrc.item(ItemID.HUNTER_MIX_SNOWY_1DOSE, PopupSrc.CONSUMABLE));
+		client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", Txt.t("q1l")
+			+ (from == null ? "Your" : from + "'s") + Txt.t("q2g") + what + ".", null);
 		bondFx(BondFx.EFFECT_GAINED);
 	}
 
 	// ============================================================ faction-less gear
 
 	/** Worn items the Faction-less may not use, by name; empty when there are none (or not Faction-less). */
-	private volatile List<String> factionlessBarred = java.util.Collections.emptyList();
+	private volatile List<String> factionlessBarred = Collections.emptyList();
 
 	/** Worn items your faction doesn't allow, by name; empty when there are none. Any faction. */
-	private volatile List<String> barredWorn = java.util.Collections.emptyList();
+	private volatile List<String> barredWorn = Collections.emptyList();
 
 	/**
 	 * Once a game tick: what you are wearing that your faction doesn't allow (gear put on before an
@@ -6461,15 +6809,15 @@ public class BattleMagePlugin extends Plugin
 		final List<String> was = barredWorn;
 		if (!oath.isSworn() || !rules.isActive() || oath.inCeremony())
 		{
-			factionlessBarred = java.util.Collections.emptyList();
-			barredWorn = java.util.Collections.emptyList();
+			factionlessBarred = Collections.emptyList();
+			barredWorn = Collections.emptyList();
 			return;
 		}
 		final ItemContainer eq = client.getItemContainer(InventoryID.EQUIPMENT);
 		if (eq == null)
 		{
-			factionlessBarred = java.util.Collections.emptyList();
-			barredWorn = java.util.Collections.emptyList();
+			factionlessBarred = Collections.emptyList();
+			barredWorn = Collections.emptyList();
 			return;
 		}
 		final List<String> out = new ArrayList<>();
@@ -6482,13 +6830,13 @@ public class BattleMagePlugin extends Plugin
 			final ItemComposition comp = itemManager.getItemComposition(item.getId());
 			out.add(comp == null ? "Item " + item.getId() : comp.getName());
 		}
-		barredWorn = out.isEmpty() ? java.util.Collections.emptyList() : out;
-		factionlessBarred = oath.getFaction() == Faction.FACTIONLESS ? barredWorn : java.util.Collections.emptyList();
+		barredWorn = out.isEmpty() ? Collections.emptyList() : out;
+		factionlessBarred = oath.getFaction() == Faction.FACTIONLESS ? barredWorn : Collections.emptyList();
 		if (was.isEmpty() && !out.isEmpty())
 		{
-			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=7f1fff>Battle Mage Mode:</col> "
-				+ oath.getFaction().getDisplayName() + " doesn't allow your <col=ff3030>" + String.join(", ", out)
-				+ "</col>. You can't cast spells or attack until it comes off.", null);
+			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", Txt.t("q1l")
+				+ oath.getFaction().getDisplayName() + Txt.t("q2h") + String.join(", ", out)
+				+ Txt.t("q2i"), null);
 		}
 	}
 
@@ -6547,7 +6895,7 @@ public class BattleMagePlugin extends Plugin
 	// ============================================================ party
 
 	/** Your party picture goes out even when you're not logged in (game ticks only run in game). */
-	@net.runelite.client.task.Schedule(period = 1, unit = java.time.temporal.ChronoUnit.SECONDS, asynchronous = true)
+	@Schedule(period = 1, unit = ChronoUnit.SECONDS, asynchronous = true)
 	public void partyPictureTick()
 	{
 		partySync.tickAvatar();
@@ -6579,13 +6927,14 @@ public class BattleMagePlugin extends Plugin
 		{
 			state |= BattleMagePartyUpdate.BARRED_GEAR;
 		}
-		// for teammates' screens: the in-game style, and which positive effects are running (their
-		// particles show on you only when you and they both use the in-game style and the X-Ray aura)
-		if (look.inGameStyle())
+		// for teammates' screens: effect particles on, and which positive effects are running (their
+		// particles show on you only when you and they both have particles on and the X-Ray aura, in
+		// either style; the bit keeps its old name so older versions still read it)
+		if (look.effectParticles() && look.shownAura() == AuraMode.XRAY)
 		{
 			state |= BattleMagePartyUpdate.IN_GAME;
 			// (not the appearance editor's samples)
-			for (ActiveEffect fx : look.sampleEffects() ? java.util.Collections.<ActiveEffect>emptyList() : activeEffects())
+			for (ActiveEffect fx : look.sampleEffects() ? Collections.<ActiveEffect>emptyList() : activeEffects())
 			{
 				if (fx.pending)
 				{
@@ -6632,16 +6981,9 @@ public class BattleMagePlugin extends Plugin
 	// ============================================================ state queries (overlays)
 
 	/** Where the PKP bar is on screen right now, or null while it isn't showing. */
-	java.awt.Rectangle pkpBarShownBounds()
+	Rectangle pkpBarShownBounds()
 	{
 		return barOverlay.shownBounds();
-	}
-
-	/** Where the PKP bar was last drawn (empty when it is hidden or not drawn yet). */
-	java.awt.Rectangle pkpBarBounds()
-	{
-		java.awt.Rectangle b = barOverlay.getBounds();
-		return b == null ? new java.awt.Rectangle() : new java.awt.Rectangle(b);
 	}
 
 	int getMaxPkp()
@@ -6689,9 +7031,9 @@ public class BattleMagePlugin extends Plugin
 	 * not the weapon, so these survive weapon switches, logouts of the interface, and gear swaps - only
 	 * elapsed time and attacks spent tick them down.
 	 */
-	java.util.List<ActiveEffect> activeEffects()
+	List<ActiveEffect> activeEffects()
 	{
-		java.util.List<ActiveEffect> out = new java.util.ArrayList<>();
+		List<ActiveEffect> out = new ArrayList<>();
 		final long now = System.currentTimeMillis();
 
 		// A sample set for the appearance editor, so badge size and the border segments can be
@@ -6906,7 +7248,7 @@ public class BattleMagePlugin extends Plugin
 			{
 				return null;
 			}
-			return "<col=46c8ff>PKP</col> " + signedPkp(-cost) + " per cast";
+			return Txt.t("q2j") + signedPkp(-cost) + " per cast";
 		}
 		return null;
 	}
@@ -6928,10 +7270,10 @@ public class BattleMagePlugin extends Plugin
 			case WEAPON:
 			case ARMOR:
 				return oath.getFaction() == Faction.FACTIONLESS
-					? "<col=ff2a2a>(Forbidden for the Faction-less)</col>"
-					: "<col=ff2a2a>(Forbidden by " + godName() + ")</col>";
+					? Txt.t("q2k")
+					: Txt.t("q2l") + godName() + ")</col>";
 			case POWERED_STAFF:
-				return "<col=ff2a2a>(No powered staves or autocasting)</col>";
+				return Txt.t("q2m");
 			default:
 				break;
 		}
@@ -6955,47 +7297,31 @@ public class BattleMagePlugin extends Plugin
 		// First, because it is the reason every rule below it does not apply.
 		if (quest)
 		{
-			lines.add("<col=9cff57>Quest item</col> - every god allows it");
+			lines.add(Txt.t("q2n"));
 		}
 		if (restore != null)
 		{
-			lines.add("<col=46c8ff>PKP</col> " + signedPkp(restore) + " on use"
-				+ (over && restore >= 0 ? " <col=9cff57>(overcharge)</col>" : ""));
+			pk(lines, signedPkp(restore) + " on use"
+				+ (over && restore >= 0 ? Txt.t("q2o") : ""));
 		}
 		// configurable consumable effect: numeric change (a pure 0 shows only its status effect below)
 		if (cDelta != null && cDelta != 0)
 		{
-			lines.add("<col=46c8ff>PKP</col> " + signedPkp(cDelta) + " on use"
-				+ (over && cDelta >= 0 ? " <col=9cff57>(overcharge)</col>" : ""));
+			pk(lines, signedPkp(cDelta) + " on use"
+				+ (over && cDelta >= 0 ? Txt.t("q2o") : ""));
 		}
 		// PKP per melee auto-attack - same wording for every weapon class. An advantageous value
 		// wins; otherwise any wieldable melee weapon (staff, listed exception or one that cleared the
 		// gate) shows the base melee restore, which is what it really pays. Listed alongside any spec.
-		Integer perHit = null;
-		if (adv != null)
-		{
-			perHit = adv;
-		}
-		else if (staff)
-		{
-			perHit = rules.meleeRestore();
-		}
-		else if (weaponException)
-		{
-			// What restoreForEquippedWeapon actually pays a listed weapon with no amount of its own.
-			perHit = rules.meleeRestore();
-		}
-		else if (isMeleeWieldable(itemId) && !ranged && !isPacifistItem(itemId))
-		{
-			// Any other weapon that passed the gear check above (e.g. an Adamant dagger, which clears the
-			// magic-attack minimum without a codex entry) earns the base melee restore - exactly what
-			// restoreForEquippedWeapon pays for it.
-			perHit = rules.meleeRestore();
-		}
+		// (Any weapon that passed the gear check - an Adamant dagger, say - earns the base restore, which
+		// is exactly what restoreForEquippedWeapon pays it.)
+		Integer perHit = adv != null ? adv
+			: staff || weaponException || (isMeleeWieldable(itemId) && !ranged && !isPacifistItem(itemId))
+			? Integer.valueOf(rules.meleeRestore()) : null;
 		// a powered staff has no melee attack of its own: its line is the cost per attack below
 		if (perHit != null && !poweredAttackCost.containsKey(name))
 		{
-			lines.add("<col=46c8ff>PKP</col> " + signedPkp(perHit) + " per melee attack");
+			pk(lines, signedPkp(perHit) + " per melee attack");
 		}
 		// PKP per block for anything worn in the shield slot. Same rule order as blockGain, minus the
 		// "what is equipped right now" checks (empty slot / two-handed weapon), which a tooltip can't know.
@@ -7005,220 +7331,196 @@ public class BattleMagePlugin extends Plugin
 			int swing = isNoBlockPkpItem(itemId) ? 0 : rules.blockSwing();
 			String amount = swing > 0 ? signedPkp(perBlock - swing) + " or " + signedPkp(perBlock + swing)
 				: signedPkp(perBlock);
-			lines.add("<col=46c8ff>PKP</col> " + amount + " per block"
-				+ ((perBlock != 0 || swing > 0) && isShieldPkpOff(itemId) ? " <col=9f9f9f>(toggled off)</col>" : ""));
+			pk(lines, amount + " per block"
+				+ ((perBlock != 0 || swing > 0) && isShieldPkpOff(itemId) ? Txt.t("q2p") : ""));
 		}
-		String tipName = itemId > 0 ? itemName(itemId) : "";
-		Map<String, Integer> wornCosts = wornSpellCostByItem.get(tipName);
+		Map<String, Integer> wornCosts = wornSpellCostByItem.get(name);
 		if (wornCosts != null)
 		{
 			for (Map.Entry<String, Integer> t : wornCosts.entrySet())
 			{
-				lines.add("<col=46c8ff>PKP</col> " + overrideChange(t.getKey(), t.getValue()) + " while worn");
+				pk(lines, overrideChange(t.getKey(), t.getValue()) + " while worn");
 			}
 		}
 		// raised maximum PKP (Magic cape, Kandarin headgear)
-		Integer maxUp = itemId > 0 ? maxPkpItemIds.get(itemId) : null;
+		Integer maxUp = maxPkpItemIds.get(itemId);
 		if (maxUp == null)
 		{
-			maxUp = maxPkpItemNames.get(tipName);
+			maxUp = maxPkpItemNames.get(name);
 		}
 		if (maxUp != null && maxUp != 0)
 		{
-			lines.add("<col=46c8ff>PKP</col> " + (maxUp > 0 ? "+" : "") + maxUp + " max PKP while worn");
+			pk(lines, (maxUp > 0 ? "+" : "") + maxUp + Txt.t("q2q"));
 		}
 		// a god staff names what your god's cape does for the spell it casts
-		String capeSpell = GOD_STAFF_SPELL.get(tipName);
+		String capeSpell = GOD_STAFF_SPELL.get(name);
 		if (capeSpell != null)
 		{
-			String cape = tipName.substring(0, tipName.indexOf(' ')) + " cape";
+			String cape = name.substring(0, name.indexOf(' ')) + " cape";
 			Map<String, Integer> capeCosts = wornSpellCostByItem.get(cape);
 			Integer capeCost = capeCosts == null ? null : capeCosts.get(capeSpell);
 			if (capeCost != null)
 			{
-				lines.add("<col=46c8ff>PKP</col> " + overrideChange(capeSpell.toLowerCase(Locale.ROOT), capeCost)
+				pk(lines, overrideChange(capeSpell.toLowerCase(Locale.ROOT), capeCost)
 					+ " with your " + costTargetLabel(cape) + " worn");
 			}
 		}
-		Map<String, Integer> wornOff = wornSpellDiscountByItem.get(tipName);
+		Map<String, Integer> wornOff = wornSpellDiscountByItem.get(name);
 		if (wornOff != null)
 		{
 			for (Map.Entry<String, Integer> t : wornOff.entrySet())
 			{
-				lines.add("<col=46c8ff>PKP</col> " + minusChange(t.getKey(), t.getValue()) + " while worn");
+				pk(lines, minusChange(t.getKey(), t.getValue()) + " while worn");
 			}
 		}
-		for (Object[] c : setChances)
+		// an item in three or more sets (the Amulet of the Damned) gets one summary line instead of
+		// every set's effects and piece list (see addSetPieceLists)
+		final boolean manySets = setListingsWith(name).size() >= 3;
+		// set effects are gathered apart and go last, straight above the set's piece list
+		final List<String> setLines = new ArrayList<>();
+		for (Object[] c : manySets ? Collections.<Object[]>emptyList() : setChances)
 		{
 			@SuppressWarnings("unchecked") List<Set<String>> pieces = (List<Set<String>>) c[3];
-			if (pieces.stream().noneMatch(p -> p.contains(tipName)))
+			if (pieces.stream().noneMatch(p -> p.contains(name)))
 			{
 				continue;
 			}
-			String set = setLabel(pieces, (Integer) c[4], c[5], (Integer) c[6]);
-			@SuppressWarnings("unchecked") Map<String, Integer> off = (Map<String, Integer>) c[1];
-			@SuppressWarnings("unchecked") Set<String> free = (Set<String>) c[2];
-			for (Map.Entry<String, Integer> t : off.entrySet())
-			{
-				lines.add("<col=46c8ff>PKP</col> " + set + c[0] + "% chance: " + minusChange(t.getKey(), t.getValue()));
-			}
-			for (String t : free)
-			{
-				lines.add("<col=46c8ff>PKP</col> " + set + c[0] + "% chance: " + freeChange(t)
-					+ (Boolean.TRUE.equals(c[7]) ? " while poisoned" : ""));
-			}
+			chanceLines(setLines, setLabel(pieces, (Integer) c[4], c[5], (Integer) c[6]), c, "",
+				Boolean.TRUE.equals(c[7]) ? " while poisoned" : "");
 		}
-		for (Object[] a : setActionChances)
+		for (Object[] a : manySets ? Collections.<Object[]>emptyList() : setActionChances)
 		{
 			@SuppressWarnings("unchecked") List<Set<String>> pieces = (List<Set<String>>) a[2];
-			if (pieces.stream().noneMatch(p -> p.contains(tipName)))
+			if (pieces.stream().noneMatch(p -> p.contains(name)))
 			{
 				continue;
 			}
-			String what = "doubleMeleeGain".equals(a[1]) ? "a melee hit earns double PKP"
-				: "noRangedGain".equals(a[1]) ? "a ranged hit earns no PKP"
-				: "noMeleeGain".equals(a[1]) ? "a melee hit earns no PKP"
-				: "noRangedPkp".equals(a[1]) ? "a ranged hit neither earns nor costs PKP"
-				: "noPkpChange".equals(a[1]) ? "an attack or spell neither earns nor costs PKP"
-				: "doubleBlock".equals(a[1]) ? "a block's PKP gain or loss is doubled"
-				: "blockPercent".equals(a[1]) ? "blocks gain or lose " + (Integer) a[6] / 100.0 + "x as much PKP"
-				: "hitRestore".equals(a[1]) ? "taking damage restores " + a[6] + " PKP (never past the maximum)"
-				: "doubleOrHalfMelee".equals(a[1]) ? "each melee hit's PKP gain or loss is doubled or halved (50/50)"
-				: "meleeGainMinus".equals(a[1]) ? "a melee hit earns " + a[6] + " less PKP"
-				: "rangedGainMinus".equals(a[1]) ? "a ranged hit earns " + a[6] + " less PKP" : String.valueOf(a[1]);
+			final String fx = String.valueOf(a[1]);
+			final String key = SET_ACTION_TIPS.get(fx);
+			String what = key == null ? fx : fx.equals("blockPercent") ? Txt.t(key) + (Integer) a[6] / 100.0 + "x as much PKP"
+				: fx.equals("hitRestore") ? Txt.t(key) + a[6] + Txt.t("q2z")
+				: fx.endsWith("GainMinus") ? Txt.t(key) + a[6] + " less PKP" : Txt.t(key);
 			boolean always = (Integer) a[0] >= 100 || "doubleOrHalfMelee".equals(a[1]);
-			lines.add("<col=46c8ff>PKP</col> " + setLabel(pieces, (Integer) a[3], a[4], (Integer) a[7])
+			pk(setLines, setLabel(pieces, (Integer) a[3], a[4], (Integer) a[7])
 				+ (always ? "" : a[0] + "% chance ") + what);
 		}
-		if (thrallBeadNames.contains(tipName))
+		if (thrallBeadNames.contains(name))
 		{
 			if (beadMagicPercent != 100)
 			{
-				lines.add("<col=46c8ff>PKP</col> Ghost thrall out: " + percentChange("all", beadMagicPercent));
+				lines.add(Txt.t("q33") + percentChange("all", beadMagicPercent));
 			}
 			if (beadMeleePercent != 100)
 			{
-				lines.add("<col=46c8ff>PKP</col> Zombie thrall out: melee hits earn " + beadMeleePercent + "% PKP");
+				lines.add(Txt.t("q34") + beadMeleePercent + "% PKP");
 			}
 			if (beadRangedPercent != 100)
 			{
-				lines.add("<col=46c8ff>PKP</col> Skeleton thrall out: ranged hits earn " + beadRangedPercent + "% PKP");
+				lines.add(Txt.t("q35") + beadRangedPercent + "% PKP");
 			}
 		}
-		if (elementSwapNames.contains(tipName))
+		if (elementSwapNames.contains(name))
 		{
-			lines.add("<col=46c8ff>PKP</col> Switch elements: 0 PKP for the next elemental spell (not twice in a row)");
+			lines.add(Txt.t("q36"));
 			if (elementSwapBuffer > 0)
 			{
-				lines.add("<col=46c8ff>PKP</col> Elemental spells: buffer +" + elementSwapBuffer + " vs depletion");
+				lines.add(Txt.t("q37") + elementSwapBuffer + " vs depletion");
 			}
 		}
-		Integer poweredCost = poweredAttackCost.get(tipName);
+		Integer poweredCost = poweredAttackCost.get(name);
 		if (poweredCost != null)
 		{
-			lines.add("<col=46c8ff>PKP</col> -" + poweredCost + " per attack");
+			lines.add(Txt.t("q38") + poweredCost + " per attack");
 		}
-		int[] swing = randomPkpByItem.get(tipName);
+		int[] swing = randomPkpByItem.get(name);
 		if (swing != null)
 		{
 			String every = swing[1] == 1000 ? "second" : (swing[1] % 1000 == 0 ? (swing[1] / 1000) + " seconds" : swing[1] + " ms");
-			lines.add("<col=46c8ff>PKP</col> +" + swing[0] + " or -" + swing[0] + " at random every " + every + " while worn"
-				+ (swing[2] == 1 ? " (never overloads or depletes you)" : ""));
+			lines.add(Txt.t("q39") + swing[0] + " or -" + swing[0] + " at random every " + every + " while worn"
+				+ (swing[2] == 1 ? Txt.t("q3a") : ""));
 		}
-		for (Object[] chance : new Object[][]{carriedChanceByItem.get(tipName), wornChanceByItem.get(tipName)})
+		for (Object[] chance : new Object[][]{carriedChanceByItem.get(name), wornChanceByItem.get(name)})
 		{
 			if (chance == null)
 			{
 				continue;
 			}
-			String when = (chance == carriedChanceByItem.get(tipName) ? " while carried" : " while worn")
+			String when = (chance == carriedChanceByItem.get(name) ? " while carried" : " while worn")
 				+ (Boolean.TRUE.equals(chance[3]) ? " and poisoned" : "");
-			@SuppressWarnings("unchecked") Map<String, Integer> off = (Map<String, Integer>) chance[1];
-			@SuppressWarnings("unchecked") Set<String> free = (Set<String>) chance[2];
-			for (Map.Entry<String, Integer> t : off.entrySet())
-			{
-				lines.add("<col=46c8ff>PKP</col> " + chance[0] + "% chance: " + minusChange(t.getKey(), t.getValue()) + when);
-			}
-			for (String t : free)
-			{
-				lines.add("<col=46c8ff>PKP</col> " + chance[0] + "% chance: " + freeChange(t) + when);
-			}
+			chanceLines(lines, "", chance, when, when);
 		}
-		for (Object[] set : setBonusList)
+		for (Object[] set : manySets ? Collections.<Object[]>emptyList() : setBonusList)
 		{
 			@SuppressWarnings("unchecked") Set<String> pieces = (Set<String>) set[1];
-			if (pieces.contains(tipName))
+			if (pieces.contains(name))
 			{
 				@SuppressWarnings("unchecked") Map<String, Integer> pct = (Map<String, Integer>) set[3];
 				for (Map.Entry<String, Integer> t : pct.entrySet())
 				{
-					lines.add("<col=46c8ff>PKP</col> " + set[0] + ": " + percentChange(t.getKey(), t.getValue()));
+					pk(setLines, set[0] + ": " + percentChange(t.getKey(), t.getValue()));
 				}
 				if ((Boolean) set[7])
 				{
-					lines.add("<col=46c8ff>PKP</col> " + set[0] + ": Critical Overload cannot start");
+					pk(setLines, set[0] + Txt.t("q3b"));
 				}
 				if ((Integer) set[8] > 0)
 				{
-					lines.add("<col=46c8ff>PKP</col> " + set[0] + ": " + set[8] + "% chance to stop overload");
+					pk(setLines, set[0] + ": " + set[8] + Txt.t("q3c"));
 				}
-				int sbo = (Integer) set[5];
-				int sbd = (Integer) set[6];
-				if (sbo > 0 || sbd > 0)
+				if ((Integer) set[5] > 0 || (Integer) set[6] > 0)
 				{
-					lines.add("<col=46c8ff>PKP</col> " + set[0] + ": buffer "
-						+ (sbo > 0 ? "+" + sbo + " vs overload" : "") + (sbo > 0 && sbd > 0 ? ", " : "")
-						+ (sbd > 0 ? "+" + sbd + " vs depletion" : ""));
+					pk(setLines, set[0] + ": buffer " + bufferText((Integer) set[5], (Integer) set[6]));
 				}
 				@SuppressWarnings("unchecked") Map<String, Integer> minusTip = (Map<String, Integer>) set[4];
 				for (Map.Entry<String, Integer> t : minusTip.entrySet())
 				{
-					lines.add("<col=46c8ff>PKP</col> " + set[0] + ": " + minusChange(t.getKey(), t.getValue()));
+					pk(setLines, set[0] + ": " + minusChange(t.getKey(), t.getValue()));
 				}
 			}
 		}
-		int[] bonusTip = wornBonusByName.get(tipName);
+		int[] bonusTip = wornBonusByName.get(name);
 		if (bonusTip != null)
 		{
 			if (bonusTip[0] != 0)
 			{
-				lines.add("<col=46c8ff>PKP</col> " + signedPkp(bonusTip[0]) + " per melee hit while worn");
+				pk(lines, signedPkp(bonusTip[0]) + Txt.t("q3d"));
 			}
 			if (bonusTip[1] != 0)
 			{
-				lines.add("<col=46c8ff>PKP</col> " + signedPkp(bonusTip[1]) + " per block while worn");
+				pk(lines, signedPkp(bonusTip[1]) + Txt.t("q3e"));
 			}
 			if (bonusTip[2] != 100)
 			{
-				lines.add("<col=46c8ff>PKP</col> out-of-combat regen " + (bonusTip[2] - 100 > 0 ? "+" : "") + (bonusTip[2] - 100) + "%");
+				lines.add(Txt.t("q3f") + signedPct(bonusTip[2]));
 			}
 			if (bonusTip[3] != 100)
 			{
-				lines.add("<col=46c8ff>PKP</col> food and drink gains " + (bonusTip[3] - 100 > 0 ? "+" : "") + (bonusTip[3] - 100) + "%");
+				lines.add(Txt.t("q3g") + signedPct(bonusTip[3]));
 			}
 		}
-		int[] chanceTip = chanceByName.get(tipName);
+		int[] chanceTip = chanceByName.get(name);
 		if (chanceTip != null)
 		{
 			if (chanceTip[0] > 0)
 			{
-				lines.add("<col=46c8ff>PKP</col> " + chanceTip[0] + "% chance: " + freeChange("all") + " while worn");
+				pk(lines, chanceTip[0] + "% chance: " + freeChange("all") + " while worn");
 			}
 			if (chanceTip[1] > 0)
 			{
-				lines.add("<col=46c8ff>PKP</col> " + chanceTip[1] + "% chance a melee or ranged hit earns nothing");
+				pk(lines, chanceTip[1] + Txt.t("q3h"));
 			}
 		}
-		if (wildernessImmuneNames.contains(tipName))
+		if (wildernessImmuneNames.contains(name))
 		{
-			lines.add("<col=46c8ff>PKP</col> immune to depletion in the Wilderness");
+			lines.add(Txt.t("q3i"));
 		}
-		Integer firstSip = firstSipByName.get(tipName);
+		Integer firstSip = firstSipByName.get(name);
 		if (firstSip != null)
 		{
-			lines.add("<col=f2b82b>Alcohol: your first sip counts as " + firstSip + " sips while worn; sips last half as long unless you wear the full bear set</col>");
+			setLines.add(Txt.t("q3j") + firstSip + Txt.t("q3k"));
+			setLines.add(Txt.t("q3l"));
 		}
-		Map<String, Object[]> optTip = optionEffectsByName.get(tipName);
+		Map<String, Object[]> optTip = optionEffectsByName.get(name);
 		if (optTip != null)
 		{
 			for (Map.Entry<String, Object[]> o : optTip.entrySet())
@@ -7226,50 +7528,46 @@ public class BattleMagePlugin extends Plugin
 				int d = (Integer) o.getValue()[0];
 				if (d != 0)
 				{
-					lines.add("<col=46c8ff>PKP</col> " + signedPkp(d) + " per " + Character.toUpperCase(o.getKey().charAt(0)) + o.getKey().substring(1));
+					pk(lines, signedPkp(d) + " per " + Character.toUpperCase(o.getKey().charAt(0)) + o.getKey().substring(1));
 				}
 			}
 		}
-		Integer critCooldown = criticalSaveByName.get(tipName);
+		Integer critCooldown = criticalSaveByName.get(name);
 		if (critCooldown != null)
 		{
-			lines.add("<col=46c8ff>PKP</col> cancels Critical Overload once every " + (critCooldown / 60) + " min");
+			lines.add(Txt.t("q3m") + (critCooldown / 60) + " min");
 		}
-		Integer tipGamble = hitGambleByName.get(tipName);
+		Integer tipGamble = hitGambleByName.get(name);
 		if (tipGamble != null)
 		{
-			lines.add("<col=46c8ff>PKP</col> each hit: coin flip, +" + tipGamble + " or -" + tipGamble);
+			lines.add(Txt.t("q3n") + tipGamble + " or -" + tipGamble);
 		}
-		ContentPack.Decay tipDecay = decayByName.get(tipName);
+		ContentPack.Decay tipDecay = decayByName.get(name);
 		if (tipDecay != null)
 		{
-			lines.add("<col=46c8ff>PKP</col> +" + tipDecay.first + " first throw, then " + Math.round(tipDecay.factor * 100)
-				+ "% of the last each throw in a row" + (tipDecay.neverOverload ? "; never overloads" : ""));
+			lines.add(Txt.t("q39") + tipDecay.first + Txt.t("q3o") + Math.round(tipDecay.factor * 100)
+				+ Txt.t("q3p") + (tipDecay.neverOverload ? "; never overloads" : ""));
 		}
-		int[] saveChance = itemId > 0 ? stateSaveByName.get(itemName(itemId)) : null;
+		int[] saveChance = stateSaveByName.get(name);
 		if (saveChance != null)
 		{
 			int sides = saveChance[2];
-			String what = ((sides & SAVE_OVERLOAD) != 0 && (sides & SAVE_DEPLETION) != 0) ? "overload or depletion"
+			String what = ((sides & SAVE_OVERLOAD) != 0 && (sides & SAVE_DEPLETION) != 0) ? Txt.t("q3q")
 				: (sides & SAVE_OVERLOAD) != 0 ? "overload" : (sides & SAVE_DEPLETION) != 0 ? "depletion" : "";
 			if (!what.isEmpty())
 			{
-				lines.add("<col=46c8ff>PKP</col> " + saveChance[0] + "% chance to save you from " + what);
+				pk(lines, saveChance[0] + Txt.t("q3r") + what);
 			}
 			if ((sides & SAVE_CRITICAL) != 0)
 			{
-				lines.add("<col=46c8ff>PKP</col> " + saveChance[0] + "% chance to save you from Critical Overload");
+				pk(lines, saveChance[0] + Txt.t("q3s"));
 			}
 		}
 		// PKP buffer: how much further a cast or a gain may overreach before the state trips
 		int[] buffer = pkpBufferFor(itemId);
 		if (buffer != null && (buffer[0] > 0 || buffer[1] > 0))
 		{
-			lines.add("<col=46c8ff>PKP</col> buffer " + (buffer[0] == buffer[1]
-				? "+" + buffer[0] + " vs overload and depletion"
-				: (buffer[0] > 0 ? "+" + buffer[0] + " vs overload" : "")
-					+ (buffer[0] > 0 && buffer[1] > 0 ? ", " : "")
-					+ (buffer[1] > 0 ? "+" + buffer[1] + " vs depletion" : "")));
+			lines.add(Txt.t("q3t") + (buffer[0] == buffer[1] ? "+" + buffer[0] + Txt.t("q3u") : bufferText(buffer[0], buffer[1])));
 		}
 		SpecEffect specFx = specEffectFor(itemId);
 		boolean gamble = specFx != null && specFx.hasGamble();
@@ -7278,8 +7576,8 @@ public class BattleMagePlugin extends Plugin
 		{
 			// "(overcharge)" marks only weapons dedicated to overcharging (the codex's overchargeItems),
 			// never a gamble weapon, even though any spec gain can overcharge in play.
-			lines.add("<col=46c8ff>PKP</col> " + signedPkp(spec) + " on special attack"
-				+ (rules.overchargeEnabled() && over && !gamble && spec > 0 ? " <col=9cff57>(overcharge)</col>" : ""));
+			pk(lines, signedPkp(spec) + Txt.t("q3v")
+				+ (rules.overchargeEnabled() && over && !gamble && spec > 0 ? Txt.t("q2o") : ""));
 		}
 		// Status effects (freeze / immunity / multiplier / clear) from consumables and spec weapons.
 		// Shown even with no numeric PKP change, e.g. the Tea flask (restores 0 but clears states).
@@ -7287,7 +7585,7 @@ public class BattleMagePlugin extends Plugin
 		ContentPack.Alcohol booze = rules.alcohol();
 		if (booze != null && (alcoholIds.contains(itemId) || alcoholNames.contains(name)))
 		{
-			lines.add("<col=f2b82b>Alcohol: PKP gain -" + booze.perSipPercent + "% per sip for " + booze.seconds
+			lines.add(Txt.t("q3w") + booze.perSipPercent + "% per sip for " + booze.seconds
 				+ "s (up to -" + booze.perSipPercent * booze.maxSips + "%)</col>");
 		}
 		Integer spellCost = spellCostItemIds.get(itemId);
@@ -7299,27 +7597,360 @@ public class BattleMagePlugin extends Plugin
 		{
 			lines.add("<col=ff7a6a>" + percentChange("all", spellCost) + " while worn</col>");
 		}
-		addEffectLines(lines, specEffectFor(itemId), itemId, " on special attack");
+		addEffectLines(lines, specEffectFor(itemId), itemId, Txt.t("q3v"));
 		if (isPacifistItem(itemId))
 		{
-			lines.add("<col=ff2a2a>Attack options disabled</col>");
+			lines.add(Txt.t("q3x"));
 		}
 		if (ranged)
 		{
 			if (rules.rangedRestoreEnabled() && rangedGain != null && rangedGain != 0)
 			{
-				lines.add("<col=46c8ff>PKP</col> " + signedPkp(rangedGain) + " per ranged hit");
+				pk(lines, signedPkp(rangedGain) + " per ranged hit");
 			}
 			else
 			{
-				lines.add("<col=35e36b>PKP neutral</col> (ranged)");
+				lines.add(Txt.t("q3y"));
 			}
 		}
+		lines.addAll(setLines);
+		addSetPieceLists(lines, name);
 		if (lines.isEmpty())
 		{
 			return null;
 		}
 		return String.join("</br>", lines);
+	}
+
+	/** One tooltip line with the blue "PKP" tag in front. */
+	private static void pk(List<String> lines, String text)
+	{
+		pk(lines, text);
+	}
+
+	/** A spell-chance entry's lines: its cost cuts ({@code offWhen} after each), then its free casts. */
+	private void chanceLines(List<String> into, String set, Object[] c, String offWhen, String freeWhen)
+	{
+		@SuppressWarnings("unchecked") Map<String, Integer> off = (Map<String, Integer>) c[1];
+		@SuppressWarnings("unchecked") Set<String> free = (Set<String>) c[2];
+		off.forEach((k, v) -> pk(into, set + c[0] + "% chance: " + minusChange(k, v) + offWhen));
+		for (String t : free)
+		{
+			pk(into, set + c[0] + "% chance: " + freeChange(t) + freeWhen);
+		}
+	}
+
+	/** "+5 vs overload, +10 vs depletion", leaving out a side that is 0. */
+	private static String bufferText(int over, int dep)
+	{
+		return (over > 0 ? "+" + over + " vs overload" : "") + (over > 0 && dep > 0 ? ", " : "")
+			+ (dep > 0 ? "+" + dep + " vs depletion" : "");
+	}
+
+	/** A percent-of-normal as a change: 150 is "+50%", 80 is "-20%". */
+	private static String signedPct(int pct)
+	{
+		return (pct - 100 > 0 ? "+" : "") + (pct - 100) + "%";
+	}
+
+	/** The set attack effects that read as a fixed phrase (text keys); the rest add an amount. */
+	private static final Map<String, String> SET_ACTION_TIPS = new HashMap<>();
+
+	static
+	{
+		final String[] pairs = {"doubleMeleeGain", "q2r", "noRangedGain", "q2s", "noMeleeGain", "q2t",
+			"noRangedPkp", "q2u", "noPkpChange", "q2v", "doubleBlock", "q2w", "blockPercent", "q2x",
+			"hitRestore", "q2y", "doubleOrHalfMelee", "q30", "meleeGainMinus", "q31", "rangedGainMinus", "q32"};
+		for (int i = 0; i < pairs.length; i += 2)
+		{
+			SET_ACTION_TIPS.put(pairs[i], pairs[i + 1]);
+		}
+	}
+
+	// ============================================================ set piece lists (tooltips)
+
+	/** One set as a tooltip lists it: its title and its pieces, each piece's names (first = shown). */
+	private static final class SetListing
+	{
+		String title;
+		final List<List<String>> pieces;
+
+		SetListing(String title, List<List<String>> pieces)
+		{
+			this.title = title;
+			this.pieces = pieces;
+		}
+	}
+
+	/** Every set with two or more pieces, once each however many codex entries share its pieces. */
+	private final List<SetListing> setListings = new ArrayList<>();
+
+	private static final String SET_TITLE_COLOUR = "ffd100";
+	private static final String SET_WORN_COLOUR = "ffffff";
+	private static final String SET_MISSING_COLOUR = "8f8f8f";
+
+	/**
+	 * WoW-style, under an item's own lines: for each set it belongs to, the set's name with how many
+	 * pieces you wear out of all of them, then every piece - bright if worn, grey if not.
+	 */
+	private void addSetPieceLists(List<String> lines, String tipName)
+	{
+		final List<SetListing> mine = setListingsWith(tipName);
+		if (mine.isEmpty())
+		{
+			return;
+		}
+		if (mine.size() >= 3)
+		{
+			lines.add("<col=" + SET_TITLE_COLOUR + Txt.t("q3z") + orList(setNamesWithout(mine, tipName))
+				+ " set</col>");
+			return;
+		}
+		final Set<String> worn = wornNames();
+		for (SetListing set : mine)
+		{
+			int have = 0;
+			final List<String> rows = new ArrayList<>();
+			for (List<String> piece : set.pieces)
+			{
+				boolean on = false;
+				for (String n : piece)
+				{
+					if (worn.contains(n.toLowerCase(Locale.ROOT)))
+					{
+						on = true;
+						break;
+					}
+				}
+				if (on)
+				{
+					have++;
+				}
+				rows.add("<col=" + (on ? SET_WORN_COLOUR : SET_MISSING_COLOUR) + ">  " + pieceLabel(piece) + "</col>");
+			}
+			lines.add("<col=" + SET_TITLE_COLOUR + ">" + set.title + " (" + have + "/" + set.pieces.size() + ")</col>");
+			lines.addAll(rows);
+		}
+	}
+
+	/**
+	 * How one piece reads in the list: its first name, with "(or another)" when the piece can be a
+	 * different item altogether (any demonbane weapon, Elite void as well as Void), not just a version.
+	 */
+	private static String pieceLabel(List<String> piece)
+	{
+		final String stem = pieceStem(piece.get(0));
+		for (String n : piece)
+		{
+			if (!pieceStem(n).equals(stem))
+			{
+				return piece.get(0) + " (or another)";
+			}
+		}
+		return piece.get(0);
+	}
+
+	/** The listed sets this item is a piece of. */
+	private List<SetListing> setListingsWith(String tipName)
+	{
+		final List<SetListing> out = new ArrayList<>();
+		if (tipName == null || tipName.isEmpty())
+		{
+			return out;
+		}
+		for (SetListing set : setListings)
+		{
+			boolean mine = false;
+			for (List<String> piece : set.pieces)
+			{
+				for (String n : piece)
+				{
+					if (n.equalsIgnoreCase(tipName))
+					{
+						mine = true;
+						break;
+					}
+				}
+			}
+			if (mine)
+			{
+				out.add(set);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * The sets' names without this item in them: "Dharok's set + Amulet of the Damned" seen from the
+	 * amulet is just "Dharok's".
+	 */
+	private static List<String> setNamesWithout(List<SetListing> sets, String tipName)
+	{
+		final List<String> out = new ArrayList<>();
+		for (SetListing set : sets)
+		{
+			String t = set.title.replaceAll("(?i)\\s*\\+\\s*" + Pattern.quote(tipName), "");
+			t = t.replaceAll("(?i)\\s+(set|armour|robes)$", "").trim();
+			if (!t.isEmpty() && !out.contains(t))
+			{
+				out.add(t);
+			}
+		}
+		return out;
+	}
+
+	/** "a", "a or b", "a, b or c". */
+	private static String orList(List<String> names)
+	{
+		if (names.size() <= 1)
+		{
+			return names.isEmpty() ? "" : names.get(0);
+		}
+		return String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.get(names.size() - 1);
+	}
+
+	/** A name's stem for grouping one piece's versions: no Barrows wear number, no (or)/(l)/(i)..., no Twisted/Light/Dark. */
+	private static String pieceStem(String name)
+	{
+		String n = lc(name);
+		n = n.replaceAll("(\\s*\\([^)]*\\))+$", "");
+		n = n.replaceAll("\\s+(100|75|50|25|0)$", "");
+		n = n.replaceAll(Txt.t("q40"), "");
+		return n.trim();
+	}
+
+	/** A codex set name tidied for a title: "Ancestral robes (3)" and "Granite (2) melee" lose the count. */
+	private static String setTitle(String raw)
+	{
+		String t = raw == null ? "" : raw.replaceAll(Txt.t("q41"), "").replaceAll("\\s+", " ").trim();
+		return t.isEmpty() ? "Set" : t;
+	}
+
+	/** Builds {@link #setListings} from the codex's three kinds of set. */
+	private void rebuildSetListings()
+	{
+		setListings.clear();
+		final Map<String, SetListing> byPieces = new LinkedHashMap<>();
+		// cost sets: a flat list of names, one piece's versions grouped by their stem
+		for (Map.Entry<String, ContentPack.SetBonus> e : rules.setBonuses().entrySet())
+		{
+			final ContentPack.SetBonus b = e.getValue();
+			if (b == null || b.pieces == null)
+			{
+				continue;
+			}
+			final Map<String, List<String>> groups = new LinkedHashMap<>();
+			for (String n : b.pieces)
+			{
+				if (n != null && !n.trim().isEmpty())
+				{
+					groups.computeIfAbsent(pieceStem(n), k -> new ArrayList<>()).add(n.trim());
+				}
+			}
+			addListing(byPieces, b.name != null && !b.name.trim().isEmpty() ? b.name : e.getKey(), new ArrayList<>(groups.values()));
+		}
+		// chance sets: already one list per piece
+		for (Map.Entry<String, ContentPack.SetActionChance> e : rules.setActionChances().entrySet())
+		{
+			if (e.getValue() != null)
+			{
+				addListing(byPieces, e.getKey(), cleanPieces(e.getValue().pieces));
+			}
+		}
+		for (Map.Entry<String, ContentPack.SetSpellChance> e : rules.setSpellChances().entrySet())
+		{
+			if (e.getValue() != null)
+			{
+				addListing(byPieces, e.getKey(), cleanPieces(e.getValue().pieces));
+			}
+		}
+		// the bear set (Bearhead, Bear feet): its pieces are the alcohol first-sip items
+		final ContentPack.Alcohol sips = rules.alcohol();
+		if (sips != null && sips.firstSipItems != null)
+		{
+			final List<List<String>> bear = new ArrayList<>();
+			for (String n : sips.firstSipItems.keySet())
+			{
+				if (n != null && !n.trim().isEmpty())
+				{
+					bear.add(new ArrayList<>(Collections.singletonList(n.trim())));
+				}
+			}
+			addListing(byPieces, "Bear set", bear);
+		}
+		setListings.addAll(byPieces.values());
+	}
+
+	private static List<List<String>> cleanPieces(List<List<String>> from)
+	{
+		final List<List<String>> out = new ArrayList<>();
+		if (from != null)
+		{
+			for (List<String> piece : from)
+			{
+				final List<String> names = new ArrayList<>();
+				if (piece != null)
+				{
+					for (String n : piece)
+					{
+						if (n != null && !n.trim().isEmpty())
+						{
+							names.add(n.trim());
+						}
+					}
+				}
+				if (!names.isEmpty())
+				{
+					out.add(names);
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * One set into the listing, unless it is a single item. A set with the same pieces as one already in
+	 * (Ancestral robes (2) and (3), Granite melee and ranged) is listed once, under the words their
+	 * names share ("Granite").
+	 */
+	private static void addListing(Map<String, SetListing> byPieces, String rawTitle, List<List<String>> pieces)
+	{
+		if (pieces.size() < 2)
+		{
+			return;
+		}
+		final List<String> stems = new ArrayList<>();
+		for (List<String> p : pieces)
+		{
+			stems.add(pieceStem(p.get(0)));
+		}
+		Collections.sort(stems);
+		final String key = String.join("|", stems);
+		final String title = setTitle(rawTitle);
+		final SetListing had = byPieces.get(key);
+		if (had == null)
+		{
+			byPieces.put(key, new SetListing(title, pieces));
+			return;
+		}
+		had.title = sharedWords(had.title, title);
+	}
+
+	/** The leading words two titles share ("Granite melee", "Granite ranged" -> "Granite"), or the first. */
+	private static String sharedWords(String a, String b)
+	{
+		if (a.equalsIgnoreCase(b))
+		{
+			return a;
+		}
+		final String[] x = a.split(" ");
+		final String[] y = b.split(" ");
+		final StringBuilder out = new StringBuilder();
+		for (int i = 0; i < Math.min(x.length, y.length) && x[i].equalsIgnoreCase(y[i]); i++)
+		{
+			out.append(i > 0 ? " " : "").append(x[i]);
+		}
+		return out.length() > 0 ? out.toString() : a;
 	}
 
 	/** "+N"/"-N" (or "+N%/-N%"), with the sign chosen by the value so a negative never prints "+-N". */
@@ -7339,11 +7970,11 @@ public class BattleMagePlugin extends Plugin
 		{
 			if (fx.freezeSeconds > 0)
 			{
-				lines.add("<col=9cd6ff>Freezes PKP for " + fx.freezeSeconds + "s" + when + "</col>");
+				lines.add(Txt.t("q42") + fx.freezeSeconds + "s" + when + "</col>");
 			}
 			if (fx.freezeAttacks > 0)
 			{
-				lines.add("<col=9cd6ff>Freezes PKP for " + fx.freezeAttacks
+				lines.add(Txt.t("q42") + fx.freezeAttacks
 					+ plural(fx.freezeAttacks, " attack") + when + "</col>");
 			}
 			Set<String> paired = sustainSpellsFor(sourceItemId);
@@ -7352,80 +7983,80 @@ public class BattleMagePlugin extends Plugin
 				// The duration above is a ceiling on these: say what has to keep happening for the
 				// freeze to actually reach it.
 				lines.add(paired.isEmpty()
-					? "<col=9cd6ff>...only while you keep attacking with this weapon</col>"
-					: "<col=9cd6ff>...only while you keep casting " + String.join(", ", paired)
-						+ " or swinging it</col>");
-				lines.add("<col=ff2a2a>Any other spell or attack ends it early</col>");
+					? Txt.t("q43")
+					: Txt.t("q44") + String.join(", ", paired)
+						+ Txt.t("q45"));
+				lines.add(Txt.t("q46"));
 			}
 		}
 		if (fx.overloadImmuneSeconds > 0)
 		{
-			lines.add("<col=9cff57>Overload immunity " + fx.overloadImmuneSeconds + "s" + when + "</col>");
+			lines.add(Txt.t("q47") + fx.overloadImmuneSeconds + "s" + when + "</col>");
 		}
 		if (fx.overloadImmuneAttacks > 0)
 		{
-			lines.add("<col=9cff57>Overload immunity " + fx.overloadImmuneAttacks + plural(fx.overloadImmuneAttacks, " attack") + when + "</col>");
+			lines.add(Txt.t("q47") + fx.overloadImmuneAttacks + plural(fx.overloadImmuneAttacks, " attack") + when + "</col>");
 		}
 		if (fx.depletionImmuneSeconds > 0)
 		{
-			lines.add("<col=9cff57>Depletion immunity " + fx.depletionImmuneSeconds + "s" + when + "</col>");
+			lines.add(Txt.t("q48") + fx.depletionImmuneSeconds + "s" + when + "</col>");
 		}
 		if (fx.depletionImmuneAttacks > 0)
 		{
-			lines.add("<col=9cff57>Depletion immunity " + fx.depletionImmuneAttacks + plural(fx.depletionImmuneAttacks, " attack") + when + "</col>");
+			lines.add(Txt.t("q48") + fx.depletionImmuneAttacks + plural(fx.depletionImmuneAttacks, " attack") + when + "</col>");
 		}
 		if (fx.clearOverload || fx.clearDepletion)
 		{
-			String what = (fx.clearOverload && fx.clearDepletion) ? "overload & depletion"
+			String what = (fx.clearOverload && fx.clearDepletion) ? Txt.t("q49")
 				: fx.clearOverload ? "overload" : "depletion";
-			lines.add("<col=9cff57>Clears " + what + when + " (if active), sets PKP to 50%</col>");
+			lines.add(Txt.t("q4a") + what + when + Txt.t("q4b"));
 		}
 		else if (fx.setHalf)
 		{
-			lines.add("<col=9cff57>Sets PKP to 50%" + when + "</col>");
+			lines.add(Txt.t("q4c") + when + "</col>");
 		}
 		if (fx.hasGamble())
 		{
 			// Plain text only: the overlay does not decode HTML entities, so no &plusmn; here.
 			if (fx.randomLoss == 0)
 			{
-				lines.add("<col=ffd34d>Gamble: +" + fx.randomGain + " PKP / +0 PKP" + when + "</col>");
+				lines.add(Txt.t("q4d") + fx.randomGain + " PKP / +0 PKP" + when + "</col>");
 			}
 			else if (fx.randomGain == fx.randomLoss)
 			{
-				lines.add("<col=ffd34d>Gamble: +/- " + fx.randomGain + " PKP" + when + "</col>");
+				lines.add(Txt.t("q4e") + fx.randomGain + " PKP" + when + "</col>");
 			}
 			else
 			{
-				lines.add("<col=ffd34d>Gamble: +" + fx.randomGain + " PKP / -" + fx.randomLoss + " PKP" + when + "</col>");
+				lines.add(Txt.t("q4d") + fx.randomGain + " PKP / -" + fx.randomLoss + " PKP" + when + "</col>");
 			}
 		}
 		if (fx.freezeNowSeconds > 0)
 		{
-			lines.add("<col=9cd6ff>Freezes PKP for " + fx.freezeNowSeconds + "s" + when + "</col>");
+			lines.add(Txt.t("q42") + fx.freezeNowSeconds + "s" + when + "</col>");
 		}
 		if (fx.gainSeconds > 0)
 		{
-			lines.add("<col=ff7a6a>PKP gain " + multiplierLabel(fx.gainPercent / 100.0) + " for "
+			lines.add(Txt.t("q4f") + multiplierLabel(fx.gainPercent / 100.0) + " for "
 				+ fx.gainSeconds + "s (sips stack)" + when + "</col>");
 		}
 		if (fx.spendSeconds > 0)
 		{
-			lines.add("<col=ff7a6a>PKP spend " + multiplierLabel(fx.spendPercent / 100.0) + " for "
+			lines.add(Txt.t("q4g") + multiplierLabel(fx.spendPercent / 100.0) + " for "
 				+ fx.spendSeconds + "s (sips stack)" + when + "</col>");
 		}
 		if (fx.criticalOverload)
 		{
-			lines.add("<col=ff2a2a>Causes CRITICAL OVERLOAD" + when + "</col>");
+			lines.add(Txt.t("q4h") + when + "</col>");
 		}
 		if (fx.chaosSeconds > 0)
 		{
-			lines.add("<col=ffb000>PKP jumps to a random 1-99 every " + fx.chaosEvery + "s for " + fx.chaosSeconds
-				+ "s; ends if you overload or deplete" + when + "</col>");
+			lines.add(Txt.t("q4i") + fx.chaosEvery + "s for " + fx.chaosSeconds
+				+ Txt.t("q4j") + when + "</col>");
 		}
 		if (fx.forceDepletion)
 		{
-			lines.add("<col=ff2a2a>Causes DEPLETION, breaking depletion immunity" + when + "</col>");
+			lines.add(Txt.t("q4k") + when + "</col>");
 		}
 	}
 
@@ -7478,7 +8109,7 @@ public class BattleMagePlugin extends Plugin
 		// another mage attack while still depleted, before recovering to full (the resolution condition)
 		if (rules.illegalRepeatActions() && attackMode && isDepleted())
 		{
-			fireIllegal("mage attack while depleted");
+			fireIllegal(Txt.t("q4l"));
 		}
 		lastCastMs = System.currentTimeMillis();
 		double before = pkp;
@@ -7495,13 +8126,13 @@ public class BattleMagePlugin extends Plugin
 			if (!bigOverspend && !wasDepleted && wornBufferDepletion + setBufferDepletion + castBufferExtra > 0 && rules.bigMoveTriggers()
 				&& !depletionImmune() && cost > 2 * before)
 			{
-				noteAverted(AVERTED_DEPLETION);
+				noteAverted(AVERTED_DEPLETION, castSrc);
 			}
 			// a worn save item may catch it: the cast still empties the bar, but no depletion
 			if (bigOverspend && !wasDepleted && rollStateSave(SAVE_DEPLETION))
 			{
 				bigOverspend = false;
-				noteAverted(AVERTED_DEPLETION);
+				noteAverted(AVERTED_DEPLETION, castSrc);
 			}
 			// a worn Cowbell amulet with PKP in its full-side store Replenishes it to stop the depletion
 			if (bigOverspend && !wasDepleted && cowbellAutoSave(-1))
@@ -7528,7 +8159,7 @@ public class BattleMagePlugin extends Plugin
 			if (wouldDeplete && rollStateSave(SAVE_DEPLETION))
 			{
 				setPkp(Math.min(0, pkp), false);
-				noteAverted(AVERTED_DEPLETION);
+				noteAverted(AVERTED_DEPLETION, castSrc);
 			}
 			else
 			{
@@ -7733,6 +8364,7 @@ public class BattleMagePlugin extends Plugin
 	private void activateSpecEffect(SpecEffect fx, long now, Double pkpDelta, boolean canOvercharge,
 		int sourceItemId)
 	{
+		noteCause(effectSrc(sourceItemId));
 		if (fx == null)
 		{
 			// No effects, but a delta still has to land.
@@ -7740,7 +8372,7 @@ public class BattleMagePlugin extends Plugin
 			{
 				double beforeOnly = pkp;
 				addPkpSpec(pkpDelta, canOvercharge);
-				notePkpChange(pkp - beforeOnly);
+				notePkpChange(pkp - beforeOnly, effectSrc(sourceItemId));
 			}
 			return;
 		}
@@ -7784,7 +8416,7 @@ public class BattleMagePlugin extends Plugin
 				depletedLatch = false;
 				pkp = guthixBalance() ? effectiveMax() * 0.5 : 0;
 			}
-			notePkpChange(pkp - beforeEnd);
+			notePkpChange(pkp - beforeEnd, effectSrc(sourceItemId));
 		}
 		else
 		{
@@ -7827,13 +8459,13 @@ public class BattleMagePlugin extends Plugin
 				depletedLatch = false;
 			}
 			setPkp(effectiveMax() * 0.5, false);
-			notePkpChange(pkp - before);
+			notePkpChange(pkp - before, effectSrc(sourceItemId));
 		}
 		else if (fx.setHalf)
 		{
 			double before = pkp;
 			setPkp(effectiveMax() * 0.5, false, false);
-			notePkpChange(pkp - before);
+			notePkpChange(pkp - before, effectSrc(sourceItemId));
 		}
 
 		// ---- and only now does PKP get paid, onto whatever the clear left behind ----
@@ -7842,7 +8474,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			double beforeDelta = pkp;
 			addPkpSpec(pkpDelta, canOvercharge);
-			notePkpChange(pkp - beforeDelta);
+			notePkpChange(pkp - beforeDelta, effectSrc(sourceItemId));
 		}
 
 		// The gamble, resolved once per activation and last of all. A win may overcharge, exactly
@@ -7855,7 +8487,7 @@ public class BattleMagePlugin extends Plugin
 			double beforeRoll = pkp;
 			// a win past the maximum is an overcharge, always - never clamped away
 			addPkpSpec(amount, win);
-			notePkpChange(pkp - beforeRoll);
+			notePkpChange(pkp - beforeRoll, effectSrc(sourceItemId));
 		}
 
 		applyTimedEffects(fx, now);
@@ -7931,7 +8563,7 @@ public class BattleMagePlugin extends Plugin
 		}
 		double before = pkp;
 		pkp = 1 + stateSaveRng.nextInt(99);
-		notePkpChange(pkp - before);
+		notePkpChange(pkp - before, null);
 	}
 
 	/**
@@ -8045,12 +8677,12 @@ public class BattleMagePlugin extends Plugin
 		return zapSide;
 	}
 
-	void noteBarBounds(java.awt.Rectangle r)
+	void noteBarBounds(Rectangle r)
 	{
-		barScreenBounds = r == null ? null : new java.awt.Rectangle(r);
+		barScreenBounds = r == null ? null : new Rectangle(r);
 	}
 
-	java.awt.Rectangle barScreenBounds()
+	Rectangle barScreenBounds()
 	{
 		return barScreenBounds;
 	}
@@ -8068,7 +8700,7 @@ public class BattleMagePlugin extends Plugin
 		overCooldownUntilMs = System.currentTimeMillis() + COWBELL_COOLDOWN_MS;
 		cowbellCombatReset();
 		zap(1);
-		notePkpChange(pkp - before);
+		notePkpChange(pkp - before, PopupSrc.item(ItemID.COWBELL_AMULET));
 	}
 
 	/** Exhume: the whole empty-side store is spent, draining the bar as far as it goes (never below zero). */
@@ -8084,7 +8716,7 @@ public class BattleMagePlugin extends Plugin
 		underCooldownUntilMs = System.currentTimeMillis() + COWBELL_COOLDOWN_MS;
 		cowbellCombatReset();
 		zap(-1);
-		notePkpChange(pkp - before);
+		notePkpChange(pkp - before, PopupSrc.item(ItemID.COWBELL_AMULET));
 	}
 
 	/**
@@ -8171,7 +8803,7 @@ public class BattleMagePlugin extends Plugin
 			storedUnder = 0;
 			underCooldownUntilMs = now + COWBELL_COOLDOWN_MS;
 			zap(-1, true);
-			noteAverted(AVERTED_OVERLOAD);
+			noteAverted(AVERTED_OVERLOAD, PopupSrc.item(ItemID.COWBELL_AMULET));
 		}
 		else
 		{
@@ -8179,7 +8811,7 @@ public class BattleMagePlugin extends Plugin
 			storedOver = 0;
 			overCooldownUntilMs = now + COWBELL_COOLDOWN_MS;
 			zap(1, true);
-			noteAverted(AVERTED_DEPLETION);
+			noteAverted(AVERTED_DEPLETION, PopupSrc.item(ItemID.COWBELL_AMULET));
 		}
 		return true;
 	}
@@ -8292,7 +8924,7 @@ public class BattleMagePlugin extends Plugin
 		}
 		if (weaponId != sustainFreezeWeaponId)
 		{
-			endSustainFreeze("acted with a different weapon");
+			endSustainFreeze(Txt.t("q4m"));
 			return;
 		}
 		if (!isCast)
@@ -8303,13 +8935,13 @@ public class BattleMagePlugin extends Plugin
 			return;
 		}
 		Set<String> paired = sustainSpellsFor(weaponId);
-		String spell = spellName == null ? "" : spellName.trim().toLowerCase(Locale.ROOT);
+		String spell = spellName == null ? "" : lc(spellName);
 		if (paired != null && paired.contains(spell))
 		{
 			sustainFreezeActionMs = System.currentTimeMillis();
 			return;
 		}
-		endSustainFreeze("cast '" + spell + "', which this weapon is not paired with");
+		endSustainFreeze("cast '" + spell + Txt.t("q4n"));
 	}
 
 	private boolean overloadImmune()
@@ -8352,12 +8984,13 @@ public class BattleMagePlugin extends Plugin
 			if (lust && stateSaveRng.nextInt(100) < 33)
 			{
 				bondFx(BondFx.BLOODLUST);
-				bondFx(BondFx.CHARGE_SAVED);
+				chargeSaved(true);
 				chargeSavedMs[0] = now;
 			}
 			else
 			{
 				overloadImmuneAttacks--;
+				chargeUsedMs[0] = now;
 			}
 		}
 		if (depletionImmuneAttacks > 0)
@@ -8365,12 +8998,13 @@ public class BattleMagePlugin extends Plugin
 			if (lust && stateSaveRng.nextInt(100) < 33)
 			{
 				bondFx(BondFx.BLOODLUST);
-				bondFx(BondFx.CHARGE_SAVED);
+				chargeSaved(false);
 				chargeSavedMs[1] = now;
 			}
 			else
 			{
 				depletionImmuneAttacks--;
+				chargeUsedMs[1] = now;
 			}
 		}
 		// using one starts the idle clock over for whatever is left
@@ -8499,73 +9133,24 @@ public class BattleMagePlugin extends Plugin
 		parseConsumables(rules.consumableEffects());
 		parseSustainedFreeze(rules.sustainedFreeze());
 		parsePairs(rules.maxPkpItems(), maxPkpItemNames, maxPkpItemIds);
-		spellCostByName.clear();
-		for (Map.Entry<String, Integer> e : rules.spellCosts().entrySet())
-		{
-			if (e.getKey() != null && e.getValue() != null)
-			{
-				spellCostByName.put(e.getKey().trim().toLowerCase(Locale.ROOT), Math.max(0, e.getValue()));
-			}
-		}
-		spellLevelCostByName.clear();
-		for (Map.Entry<String, ContentPack.LevelCost> e : rules.spellLevelCosts().entrySet())
-		{
-			if (e.getKey() != null && e.getValue() != null)
-			{
-				spellLevelCostByName.put(e.getKey().trim().toLowerCase(Locale.ROOT),
-					new int[]{e.getValue().level, Math.max(0, e.getValue().cost)});
-			}
-		}
+		lowerMap(rules.spellCosts(), spellCostByName, v -> Math.max(0, v));
+		lowerMap(rules.spellLevelCosts(), spellLevelCostByName, v -> new int[]{v.level, Math.max(0, v.cost)});
 		spellGroupsBySpell.clear();
-		for (Map.Entry<String, List<String>> e : rules.spellGroups().entrySet())
+		rules.spellGroups().forEach((group, spells) ->
 		{
-			if (e.getKey() == null || e.getValue() == null)
+			if (group != null && spells != null)
 			{
-				continue;
-			}
-			String group = e.getKey().trim().toLowerCase(Locale.ROOT);
-			for (String spell : e.getValue())
-			{
-				if (spell != null)
+				for (String spell : spells)
 				{
-					spellGroupsBySpell.computeIfAbsent(spell.trim().toLowerCase(Locale.ROOT), k -> new HashSet<>()).add(group);
+					if (spell != null)
+					{
+						spellGroupsBySpell.computeIfAbsent(lc(spell), k -> new HashSet<>()).add(lc(group));
+					}
 				}
 			}
-		}
-		wornSpellCostByItem.clear();
-		for (Map.Entry<String, Map<String, Integer>> e : rules.wornSpellCosts().entrySet())
-		{
-			if (e.getKey() == null || e.getValue() == null)
-			{
-				continue;
-			}
-			Map<String, Integer> targets = new HashMap<>();
-			for (Map.Entry<String, Integer> t : e.getValue().entrySet())
-			{
-				if (t.getKey() != null && t.getValue() != null)
-				{
-					targets.put(t.getKey().trim().toLowerCase(Locale.ROOT), Math.max(0, t.getValue()));
-				}
-			}
-			wornSpellCostByItem.put(e.getKey().trim().toLowerCase(Locale.ROOT), targets);
-		}
-		wornSpellDiscountByItem.clear();
-		for (Map.Entry<String, Map<String, Integer>> e : rules.wornSpellDiscounts().entrySet())
-		{
-			if (e.getKey() == null || e.getValue() == null)
-			{
-				continue;
-			}
-			Map<String, Integer> targets = new HashMap<>();
-			for (Map.Entry<String, Integer> t : e.getValue().entrySet())
-			{
-				if (t.getKey() != null && t.getValue() != null)
-				{
-					targets.put(t.getKey().trim().toLowerCase(Locale.ROOT), Math.max(0, t.getValue()));
-				}
-			}
-			wornSpellDiscountByItem.put(e.getKey().trim().toLowerCase(Locale.ROOT), targets);
-		}
+		});
+		lowerMap(rules.wornSpellCosts(), wornSpellCostByItem, BattleMagePlugin::counts);
+		lowerMap(rules.wornSpellDiscounts(), wornSpellDiscountByItem, BattleMagePlugin::counts);
 		setBonusList.clear();
 		for (Map.Entry<String, ContentPack.SetBonus> e : rules.setBonuses().entrySet())
 		{
@@ -8579,26 +9164,7 @@ public class BattleMagePlugin extends Plugin
 			{
 				if (piece != null)
 				{
-					pieces.add(piece.trim().toLowerCase(Locale.ROOT));
-				}
-			}
-			Map<String, Integer> pct = new HashMap<>();
-			for (Map.Entry<String, Integer> t : b.costPercent.entrySet())
-			{
-				if (t.getKey() != null && t.getValue() != null)
-				{
-					pct.put(t.getKey().trim().toLowerCase(Locale.ROOT), Math.max(0, t.getValue()));
-				}
-			}
-			Map<String, Integer> minus = new HashMap<>();
-			if (b.costMinus != null)
-			{
-				for (Map.Entry<String, Integer> t : b.costMinus.entrySet())
-				{
-					if (t.getKey() != null && t.getValue() != null)
-					{
-						minus.put(t.getKey().trim().toLowerCase(Locale.ROOT), Math.max(0, t.getValue()));
-					}
+					pieces.add(lc(piece));
 				}
 			}
 			int min = Math.max(1, b.minPieces);
@@ -8608,52 +9174,23 @@ public class BattleMagePlugin extends Plugin
 			String count = max == min ? String.valueOf(min) : max > min ? min + "-" + max : min + "+";
 			String label = shown + (b.fullSet ? " (full set)" : " (" + (max == 0 && min == 1 ? "1" : count)
 				+ (min == 1 && max <= 1 ? " piece)" : " pieces)"));
-			setBonusList.add(new Object[]{label, pieces, min, pct, minus,
+			setBonusList.add(new Object[]{label, pieces, min, counts(b.costPercent), counts(b.costMinus),
 				Math.max(0, b.bufferOverload), Math.max(0, b.bufferDepletion), b.noCritical,
 				Math.max(0, Math.min(100, b.saveOverload)), max});
 		}
-		criticalSaveByName.clear();
-		for (Map.Entry<String, Integer> e : rules.criticalSaveItems().entrySet())
-		{
-			if (e.getKey() != null && e.getValue() != null)
-			{
-				criticalSaveByName.put(e.getKey().trim().toLowerCase(Locale.ROOT), Math.max(0, e.getValue()));
-			}
-		}
+		lowerMap(rules.criticalSaveItems(), criticalSaveByName, v -> Math.max(0, v));
 		chatTriggerEffects.clear();
 		for (ContentPack.ChatTrigger t : rules.chatTriggers())
 		{
 			if (t != null && t.contains != null && !t.contains.trim().isEmpty())
 			{
-				chatTriggerEffects.put(t.contains.trim().toLowerCase(Locale.ROOT), parseSpecEffect(t.effects));
+				chatTriggerEffects.put(lc(t.contains), parseSpecEffect(t.effects));
 			}
 		}
-		hitGambleByName.clear();
-		for (Map.Entry<String, Integer> e : rules.weaponHitGambles().entrySet())
-		{
-			if (e.getKey() != null && e.getValue() != null)
-			{
-				hitGambleByName.put(e.getKey().trim().toLowerCase(Locale.ROOT), Math.abs(e.getValue()));
-			}
-		}
-		decayByName.clear();
-		for (Map.Entry<String, ContentPack.Decay> e : rules.decayingRangedWeapons().entrySet())
-		{
-			if (e.getKey() != null && e.getValue() != null)
-			{
-				decayByName.put(e.getKey().trim().toLowerCase(Locale.ROOT), e.getValue());
-			}
-		}
-		wornBonusByName.clear();
-		for (Map.Entry<String, ContentPack.WornBonus> e : rules.wornBonuses().entrySet())
-		{
-			ContentPack.WornBonus b = e.getValue();
-			if (e.getKey() != null && b != null)
-			{
-				wornBonusByName.put(e.getKey().trim().toLowerCase(Locale.ROOT),
-					new int[]{b.meleeGain, b.blockGain, Math.max(0, b.regenPercent), Math.max(0, b.restorePercent)});
-			}
-		}
+		lowerMap(rules.weaponHitGambles(), hitGambleByName, Math::abs);
+		lowerMap(rules.decayingRangedWeapons(), decayByName, v -> v);
+		lowerMap(rules.wornBonuses(), wornBonusByName,
+			b -> new int[]{b.meleeGain, b.blockGain, Math.max(0, b.regenPercent), Math.max(0, b.restorePercent)});
 		parseSpellChances(rules.carriedSpellChances(), carriedChanceByItem);
 		parseSpellChances(rules.wornSpellChances(), wornChanceByItem);
 		setActionChances.clear();
@@ -8670,11 +9207,11 @@ public class BattleMagePlugin extends Plugin
 		}
 		setChances.clear();
 		Map<String, Object[]> parsedSets = new HashMap<>();
-		Map<String, ContentPack.CarriedSpellChance> asChances = new java.util.LinkedHashMap<>(rules.setSpellChances());
+		Map<String, ContentPack.CarriedSpellChance> asChances = new LinkedHashMap<>(rules.setSpellChances());
 		parseSpellChances(asChances, parsedSets);
 		for (Map.Entry<String, ContentPack.SetSpellChance> e : rules.setSpellChances().entrySet())
 		{
-			Object[] base = e.getKey() == null ? null : parsedSets.get(e.getKey().trim().toLowerCase(Locale.ROOT));
+			Object[] base = e.getKey() == null ? null : parsedSets.get(lc(e.getKey()));
 			if (base == null || e.getValue().pieces == null || e.getValue().pieces.isEmpty())
 			{
 				continue;
@@ -8686,6 +9223,7 @@ public class BattleMagePlugin extends Plugin
 					parseFactions(e.getValue().factions), e.getValue().maxPieces, base[3]});
 			}
 		}
+		rebuildSetListings();
 		ContentPack.ThrallBeads beads = rules.thrallBeads();
 		thrallBeadNames.clear();
 		addLowerNames(thrallBeadNames, beads.items);
@@ -8696,24 +9234,11 @@ public class BattleMagePlugin extends Plugin
 		elementSwapNames.clear();
 		addLowerNames(elementSwapNames, swap.items);
 		elementSwapBuffer = Math.max(0, swap.depletionBuffer);
-		poweredAttackCost.clear();
 		poweredAttackAnimations.clear();
 		poweredAutocastNames.clear();
 		ContentPack.PoweredAttacks powered = rules.poweredAttacks();
-		if (powered.autocastItems != null)
-		{
-			addLowerNames(poweredAutocastNames, powered.autocastItems);
-		}
-		if (powered.costs != null)
-		{
-			for (Map.Entry<String, Integer> e : powered.costs.entrySet())
-			{
-				if (e.getKey() != null && e.getValue() != null && e.getValue() > 0)
-				{
-					poweredAttackCost.put(e.getKey().trim().toLowerCase(Locale.ROOT), e.getValue());
-				}
-			}
-		}
+		addLowerNames(poweredAutocastNames, powered.autocastItems);
+		lowerMap(powered.costs, poweredAttackCost, v -> v > 0 ? v : null);
 		if (powered.animationIds != null)
 		{
 			for (Integer a : powered.animationIds)
@@ -8724,93 +9249,28 @@ public class BattleMagePlugin extends Plugin
 				}
 			}
 		}
-		randomPkpByItem.clear();
 		randomPkpLastMs.clear();
-		for (Map.Entry<String, ContentPack.RandomPkp> e : rules.randomPkpItems().entrySet())
-		{
-			ContentPack.RandomPkp r = e.getValue();
-			if (e.getKey() != null && r != null && r.amount > 0)
-			{
-				randomPkpByItem.put(e.getKey().trim().toLowerCase(Locale.ROOT),
-					new int[]{r.amount, Math.max(200, r.everyMs), r.safe ? 1 : 0});
-			}
-		}
-		chanceByName.clear();
-		for (Map.Entry<String, ContentPack.ChanceEffect> e : rules.chanceItems().entrySet())
-		{
-			if (e.getKey() != null && e.getValue() != null)
-			{
-				chanceByName.put(e.getKey().trim().toLowerCase(Locale.ROOT), new int[]{
-					Math.max(0, Math.min(100, e.getValue().freeCast)), Math.max(0, Math.min(100, e.getValue().noGain))});
-			}
-		}
-		firstSipByName.clear();
+		lowerMap(rules.randomPkpItems(), randomPkpByItem,
+			r -> r.amount > 0 ? new int[]{r.amount, Math.max(200, r.everyMs), r.safe ? 1 : 0} : null);
+		lowerMap(rules.chanceItems(), chanceByName,
+			c -> new int[]{Math.max(0, Math.min(100, c.freeCast)), Math.max(0, Math.min(100, c.noGain))});
 		ContentPack.Alcohol sipRules = rules.alcohol();
-		if (sipRules != null && sipRules.firstSipItems != null)
-		{
-			for (Map.Entry<String, Integer> e : sipRules.firstSipItems.entrySet())
-			{
-				if (e.getKey() != null && e.getValue() != null && e.getValue() > 1)
-				{
-					firstSipByName.put(e.getKey().trim().toLowerCase(Locale.ROOT), e.getValue());
-				}
-			}
-		}
+		lowerMap(sipRules == null ? null : sipRules.firstSipItems, firstSipByName, v -> v > 1 ? v : null);
 		baldNames.clear();
-		for (String n : rules.baldItems())
-		{
-			if (n != null)
-			{
-				baldNames.add(n.trim().toLowerCase(Locale.ROOT));
-			}
-		}
+		addLowerNames(baldNames, rules.baldItems());
 		wildernessImmuneNames.clear();
-		for (String n : rules.wildernessDepletionImmuneItems())
+		addLowerNames(wildernessImmuneNames, rules.wildernessDepletionImmuneItems());
+		lowerMap(rules.itemOptionEffects(), optionEffectsByName, opts ->
 		{
-			if (n != null)
-			{
-				wildernessImmuneNames.add(n.trim().toLowerCase(Locale.ROOT));
-			}
-		}
-		optionEffectsByName.clear();
-		for (Map.Entry<String, Map<String, ContentPack.OptionEffect>> e : rules.itemOptionEffects().entrySet())
-		{
-			if (e.getKey() == null || e.getValue() == null)
-			{
-				continue;
-			}
-			Map<String, Object[]> opts = new HashMap<>();
-			for (Map.Entry<String, ContentPack.OptionEffect> o : e.getValue().entrySet())
-			{
-				if (o.getKey() != null && o.getValue() != null)
-				{
-					opts.put(o.getKey().trim().toLowerCase(Locale.ROOT),
-						new Object[]{o.getValue().delta, parseSpecEffect(o.getValue().effects)});
-				}
-			}
-			optionEffectsByName.put(e.getKey().trim().toLowerCase(Locale.ROOT), opts);
-		}
-		stateSaveByName.clear();
-		for (Map.Entry<String, ContentPack.StateSave> e : rules.stateSaveItems().entrySet())
-		{
-			if (e.getKey() != null && e.getValue() != null && e.getValue().chance > 0)
-			{
-				ContentPack.StateSave sv = e.getValue();
-				int sides = (sv.overload ? SAVE_OVERLOAD : 0) | (sv.depletion ? SAVE_DEPLETION : 0)
-					| (sv.critical ? SAVE_CRITICAL : 0);
-				stateSaveByName.put(e.getKey().trim().toLowerCase(Locale.ROOT),
-					new int[]{Math.min(100, sv.chance), Math.max(0, sv.spotanim), sides});
-			}
-		}
-		pkpBufferByName.clear();
-		for (Map.Entry<String, ContentPack.Buffer> e : rules.pkpBufferItems().entrySet())
-		{
-			if (e.getKey() != null && e.getValue() != null)
-			{
-				pkpBufferByName.put(e.getKey().trim().toLowerCase(Locale.ROOT),
-					new int[]{Math.max(0, e.getValue().overload), Math.max(0, e.getValue().depletion)});
-			}
-		}
+			Map<String, Object[]> out = new HashMap<>();
+			lowerMap(opts, out, o -> new Object[]{o.delta, parseSpecEffect(o.effects)});
+			return out;
+		});
+		lowerMap(rules.stateSaveItems(), stateSaveByName, sv -> sv.chance <= 0 ? null : new int[]{
+			Math.min(100, sv.chance), Math.max(0, sv.spotanim),
+			(sv.overload ? SAVE_OVERLOAD : 0) | (sv.depletion ? SAVE_DEPLETION : 0) | (sv.critical ? SAVE_CRITICAL : 0)});
+		lowerMap(rules.pkpBufferItems(), pkpBufferByName,
+			v -> new int[]{Math.max(0, v.overload), Math.max(0, v.depletion)});
 		parsePairs(rules.spellCostItems(), spellCostItemNames, spellCostItemIds);
 		ContentPack.Alcohol booze = rules.alcohol();
 		parseList(booze == null ? "" : String.join(",", booze.items), alcoholNames, alcoholIds);
@@ -8820,6 +9280,41 @@ public class BattleMagePlugin extends Plugin
 
 		parseNameSet(rules.blockedGodSpells(), blockedGodSpells);
 		parseNameSet(rules.curseSpells(), curseSpells);
+	}
+
+	/** A codex name, as the caches key it: trimmed and lower-case. */
+	private static String lc(String s)
+	{
+		return s.trim().toLowerCase(Locale.ROOT);
+	}
+
+	/**
+	 * A codex map into a cache keyed by lower-case name: emptied first, entries with a null name or
+	 * value skipped, each value converted (a null result skips that entry too).
+	 */
+	private static <V, R> void lowerMap(Map<String, V> from, Map<String, R> into, java.util.function.Function<V, R> conv)
+	{
+		into.clear();
+		if (from == null)
+		{
+			return;
+		}
+		from.forEach((k, v) ->
+		{
+			final R r = k == null || v == null ? null : conv.apply(v);
+			if (r != null)
+			{
+				into.put(lc(k), r);
+			}
+		});
+	}
+
+	/** A codex map of amounts by lower-case name, none below 0 (an absent map gives an empty one). */
+	private static Map<String, Integer> counts(Map<String, Integer> from)
+	{
+		final Map<String, Integer> out = new HashMap<>();
+		lowerMap(from, out, v -> Math.max(0, v));
+		return out;
 	}
 
 	/**
@@ -8878,9 +9373,9 @@ public class BattleMagePlugin extends Plugin
 					resolved.add(q);
 				}
 				else if (questName != null && !questName.trim().isEmpty()
-					&& unknownQuests.add(questName.trim().toLowerCase(Locale.ROOT)))
+					&& unknownQuests.add(lc(questName)))
 				{
-					log.warn("[BATTLE-MAGE] Quest item '{}' names a quest this client does not know: {}",
+					log.warn(Txt.t("q4o"),
 						token, questName.trim());
 				}
 			}

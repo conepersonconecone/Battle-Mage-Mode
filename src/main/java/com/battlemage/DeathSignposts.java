@@ -19,6 +19,7 @@ import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.client.eventbus.Subscribe;
+import java.util.function.Consumer;
 
 /**
  * Where a party member died: a signpost (the Exam Centre's) drops out of the sky onto the tile, stands
@@ -46,8 +47,8 @@ class DeathSignposts
 	private final Client client;
 	private final List<Sign> signs = new ArrayList<>();
 	/** Told when you destroy your own signpost, so the party's crumble too. */
-	private java.util.function.Consumer<WorldPoint> onDestroy = at -> { };
-	private java.util.function.Consumer<String> onRespects = name -> { };
+	private Consumer<WorldPoint> onDestroy = at -> { };
+	private Consumer<String> onRespects = name -> { };
 	/** How many times you may pay your respects at one signpost. */
 	private static final int MAX_RESPECTS = 10;
 	/** The signpost, then the same crumbling step by step (more see-through, a little shorter). */
@@ -84,12 +85,12 @@ class DeathSignposts
 	}
 
 	/** How a "Pay respects" reaches the signpost's owner: given their name. */
-	void setOnRespects(java.util.function.Consumer<String> r)
+	void setOnRespects(Consumer<String> r)
 	{
 		onRespects = r == null ? name -> { } : r;
 	}
 
-	void setOnDestroy(java.util.function.Consumer<WorldPoint> r)
+	void setOnDestroy(Consumer<WorldPoint> r)
 	{
 		onDestroy = r == null ? at -> { } : r;
 	}
@@ -242,7 +243,7 @@ class DeathSignposts
 			{
 				continue;
 			}
-			final String text = s.name + " perished on this tile.";
+			final String text = s.name + Txt.t("q4w");
 			if (s.mine && s.crumbleAtMs > System.currentTimeMillis())
 			{
 				final Sign sign = s;
@@ -267,7 +268,7 @@ class DeathSignposts
 					{
 						sign.paid++;
 						onRespects.accept(sign.name);
-						client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "You pay your respects to " + sign.name + ".", null);
+						client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", Txt.t("q4x") + sign.name + ".", null);
 					});
 			}
 			final MenuEntry entry = client.getMenu().createMenuEntry(-1)

@@ -95,6 +95,7 @@ public class Appearance
 		DEFAULTS.put("criticalTextXPercent", ANCHORED);
 		DEFAULTS.put("criticalTextYPercent", ANCHORED);
 		DEFAULTS.put("pkpPopupsEnabled", true);
+		DEFAULTS.put("exactIndicators", true);
 		DEFAULTS.put("pkpPopupSeconds", 3);
 		DEFAULTS.put("inventoryTooltips", true);
 		DEFAULTS.put("spellTooltips", true);
@@ -121,9 +122,11 @@ public class Appearance
 		DEFAULTS.put("auraMode", AuraMode.SOUL);
 		DEFAULTS.put("showOwnAura", true);
 		// the in-game style's pieces: off in the HUD profile, on in the in-game one (IN_GAME_DEFAULTS)
-		DEFAULTS.put("selfGlow", false);
+		// your character's glow: on in both styles now (the in-game style's piece, given to the HUD too)
+		DEFAULTS.put("selfGlow", true);
 		DEFAULTS.put("pkpOrb", false);
-		DEFAULTS.put("effectParticles", false);
+		// the X-Ray aura's effect particles: on in both styles (they only ever show on the X-Ray aura)
+		DEFAULTS.put("effectParticles", true);
 		DEFAULTS.put("floatTextEnabled", true);
 		DEFAULTS.put("floatTextScalePercent", 100);
 		DEFAULTS.put("floatTextSeconds", 2);
@@ -457,12 +460,6 @@ public class Appearance
 			: new String[]{"stateTextXPercent", "stateTextYPercent"};
 	}
 
-	/** The default position for the given state's text, in percent of the canvas. */
-	static double[] defaultPosition(Sample s)
-	{
-		return new double[]{ANCHORED, ANCHORED};
-	}
-
 	private void moveStateText(int cx, int cy)
 	{
 		int cw = client.getCanvasWidth();
@@ -698,177 +695,186 @@ public class Appearance
 
 	boolean showBar()
 	{
-		return get("showBar", config::showBar);
+		return value("showBar");
 	}
 
 	String barLabel()
 	{
-		return get("barLabel", config::barLabel);
+		return value("barLabel");
 	}
 
 	boolean showPkpValue()
 	{
-		return get("showPkpValue", config::showPkpValue);
+		return value("showPkpValue");
 	}
 
 	int barWidth()
 	{
-		return get("barWidth", config::barWidth);
+		return value("barWidth");
 	}
 
 	int barHeight()
 	{
-		return get("barHeight", config::barHeight);
+		return value("barHeight");
 	}
 
 	int barBorderThickness()
 	{
-		return get("barBorderThickness", config::barBorderThickness);
+		return value("barBorderThickness");
 	}
 
 	int barGlow()
 	{
-		return get("barGlow", config::barGlow);
+		return value("barGlow");
 	}
 
 	boolean barPulse()
 	{
-		return get("barPulse", config::barPulse);
+		return value("barPulse");
 	}
 
 	boolean barExhaust()
 	{
-		return get("barExhaust", config::barExhaust);
+		return value("barExhaust");
 	}
 
 	boolean showCostTicks()
 	{
-		return get("showCostTicks", config::showCostTicks);
+		return value("showCostTicks");
 	}
 
 	Color barColorFull()
 	{
-		return get("barColorFull", config::barColorFull);
+		return value("barColorFull");
 	}
 
 	Color barColorLow()
 	{
-		return get("barColorLow", config::barColorLow);
+		return value("barColorLow");
 	}
 
 	Color overchargeColor()
 	{
-		return get("overchargeColor", config::overchargeColor);
+		return value("overchargeColor");
 	}
 
 	boolean showEffectTimers()
 	{
-		return get("showEffectTimers", config::showEffectTimers);
+		return value("showEffectTimers");
 	}
 
 	int effectIconSize()
 	{
-		return get("effectIconSize", config::effectIconSize);
+		return value("effectIconSize");
 	}
 
 	boolean effectBorderEnabled()
 	{
-		return get("effectBorderEnabled", config::effectBorderEnabled);
+		return value("effectBorderEnabled");
 	}
 
 	boolean desaturateScreen()
 	{
-		return get("desaturateScreen", config::desaturateScreen);
+		return value("desaturateScreen");
 	}
 
 	int desaturationStrength()
 	{
-		return get("desaturationStrength", config::desaturationStrength);
+		return value("desaturationStrength");
 	}
 
 	int depletedTextScalePercent()
 	{
-		return get("depletedTextScalePercent", config::depletedTextScalePercent);
+		return value("depletedTextScalePercent");
 	}
 
 	int overloadTextScalePercent()
 	{
-		return get("overloadTextScalePercent", config::overloadTextScalePercent);
+		return value("overloadTextScalePercent");
 	}
 
 	int criticalTextScalePercent()
 	{
-		return get("criticalTextScalePercent", config::criticalTextScalePercent);
+		return value("criticalTextScalePercent");
 	}
 
 	String depletedText()
 	{
-		return get("depletedText", config::depletedText);
+		return value("depletedText");
 	}
 
 	String overloadText()
 	{
-		return get("overloadText", config::overloadText);
+		return value("overloadText");
 	}
 
 	String criticalText()
 	{
-		return get("criticalText", config::criticalText);
+		return value("criticalText");
 	}
 
 	Color depletedColor()
 	{
-		return get("depletedColor", config::depletedColor);
+		return value("depletedColor");
 	}
 
 	Color overloadColor()
 	{
-		return get("overloadColor", config::overloadColor);
+		return value("overloadColor");
 	}
 
 	Color criticalColor()
 	{
-		return get("criticalColor", config::criticalColor);
+		return value("criticalColor");
 	}
 
 	double stateTextXPercent()
 	{
-		return get("stateTextXPercent", config::stateTextXPercent);
+		return value("stateTextXPercent");
 	}
 
 	double stateTextYPercent()
 	{
-		return get("stateTextYPercent", config::stateTextYPercent);
+		return value("stateTextYPercent");
 	}
 
 	double criticalTextXPercent()
 	{
-		return get("criticalTextXPercent", config::criticalTextXPercent);
+		return value("criticalTextXPercent");
 	}
 
 	double criticalTextYPercent()
 	{
-		return get("criticalTextYPercent", config::criticalTextYPercent);
+		return value("criticalTextYPercent");
 	}
 
 	boolean pkpPopupsEnabled()
 	{
-		return get("pkpPopupsEnabled", config::pkpPopupsEnabled);
+		return value("pkpPopupsEnabled");
+	}
+
+	/**
+	 * Popups show the exact consumable behind them; off, the Hitpoints icon instead. Attacks, casts
+	 * and blocks always show their style's icon (Defence for blocks).
+	 */
+	boolean exactIndicators()
+	{
+		return value("exactIndicators");
 	}
 
 	int pkpPopupSeconds()
 	{
-		return get("pkpPopupSeconds", config::pkpPopupSeconds);
+		return value("pkpPopupSeconds");
 	}
 
 	boolean inventoryTooltips()
 	{
-		return get("inventoryTooltips", config::inventoryTooltips);
+		return value("inventoryTooltips");
 	}
 
 	boolean spellTooltips()
 	{
-		return get("spellTooltips", config::spellTooltips);
+		return value("spellTooltips");
 	}
 
 	/** Where the cast cards land: percent across the game view (0 left edge, 100 right edge). */
@@ -897,78 +903,78 @@ public class Appearance
 
 	boolean castCardsEnabled()
 	{
-		return get("castCardsEnabled", config::castCardsEnabled);
+		return value("castCardsEnabled");
 	}
 
 	boolean partyHeadBars()
 	{
-		return get("partyHeadBars", config::partyHeadBars);
+		return value("partyHeadBars");
 	}
 
 	boolean partyAuras()
 	{
-		return get("partyAuras", config::partyAuras);
+		return value("partyAuras");
 	}
 
 	boolean partyExpand()
 	{
-		return get("partyExpand", config::partyExpand);
+		return value("partyExpand");
 	}
 
 	boolean partyVirtualLevels()
 	{
-		return get("partyVirtualLevels", config::partyVirtualLevels);
+		return value("partyVirtualLevels");
 	}
 
 	boolean partyWorlds()
 	{
-		return get("partyWorlds", config::partyWorlds);
+		return value("partyWorlds");
 	}
 
 	boolean partyPictures()
 	{
-		return get("partyPictures", config::partyPictures);
+		return value("partyPictures");
 	}
 
 	boolean partyDeathCards()
 	{
-		return get("partyDeathCards", config::partyDeathCards);
+		return value("partyDeathCards");
 	}
 
 	boolean partyShowPassphrase()
 	{
-		return get("partyShowPassphrase", config::partyShowPassphrase);
+		return value("partyShowPassphrase");
 	}
 
 	boolean levelUpCards()
 	{
-		return get("levelUpCards", config::levelUpCards);
+		return value("levelUpCards");
 	}
 
 	Color meleeColor()
 	{
-		return get("meleeColor", config::meleeColor);
+		return value("meleeColor");
 	}
 
 	Color combatSpellColor()
 	{
-		return get("combatSpellColor", config::combatSpellColor);
+		return value("combatSpellColor");
 	}
 
 	Color curseSpellColor()
 	{
-		return get("curseSpellColor", config::curseSpellColor);
+		return value("curseSpellColor");
 	}
 
 	/** Wash over the inventory and worn equipment during CRITICAL OVERLOAD. */
 	Color illegalInventoryShade()
 	{
-		return get("illegalInventoryShade", config::illegalInventoryShade);
+		return value("illegalInventoryShade");
 	}
 
 	/** Outline around the item that stays usable during CRITICAL OVERLOAD. */
 	Color illegalExemptOutline()
 	{
-		return get("illegalExemptOutline", config::illegalExemptOutline);
+		return value("illegalExemptOutline");
 	}
 }

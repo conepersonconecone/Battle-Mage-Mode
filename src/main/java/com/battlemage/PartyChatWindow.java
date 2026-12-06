@@ -14,6 +14,11 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
+import javax.swing.JLabel;
+import javax.swing.SwingConstants;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.PlainDocument;
 
 /**
  * The party chat, popped out of the side panel into its own small window: the session's lines with
@@ -28,7 +33,7 @@ final class PartyChatWindow extends JDialog
 
 	PartyChatWindow(Window owner, PartySync party)
 	{
-		super(owner, "Battle Mage party chat", ModalityType.MODELESS);
+		super(owner, Txt.t("q6r"), ModalityType.MODELESS);
 		this.party = party;
 		setDefaultCloseOperation(HIDE_ON_CLOSE);
 		setMinimumSize(new Dimension(260, 200));
@@ -45,13 +50,12 @@ final class PartyChatWindow extends JDialog
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 
 		input.setFont(FontManager.getRunescapeFont());
-		input.setToolTipText("Enter to send. Up to " + PartyChat.MAX_LENGTH + " characters, one line a second."
-			+ " Type /mute Name to stop seeing someone's lines (again to undo).");
-		input.setDocument(new javax.swing.text.PlainDocument()
+		input.setToolTipText(Txt.t("q6s") + PartyChat.MAX_LENGTH + Txt.t("q6t"));
+		input.setDocument(new PlainDocument()
 		{
 			@Override
-			public void insertString(int offs, String str, javax.swing.text.AttributeSet a)
-				throws javax.swing.text.BadLocationException
+			public void insertString(int offs, String str, AttributeSet a)
+				throws BadLocationException
 			{
 				if (str != null && getLength() + str.length() <= PartyChat.MAX_LENGTH)
 				{
@@ -67,7 +71,7 @@ final class PartyChatWindow extends JDialog
 			{
 				if (!party.toggleMute(typed.substring(6).trim()))
 				{
-					party.chat().add(null, "Nobody in the party is called " + PartyChat.clean(typed.substring(6)), true);
+					party.chat().add(null, Txt.t("q6u") + PartyChat.clean(typed.substring(6)), true);
 				}
 				input.setText("");
 				return;
@@ -81,8 +85,8 @@ final class PartyChatWindow extends JDialog
 		getContentPane().setBackground(ColorScheme.DARK_GRAY_COLOR);
 		getContentPane().setLayout(new BorderLayout(0, 4));
 		// a standing reminder: everyone in the party reads this
-		javax.swing.JLabel warn = new javax.swing.JLabel("Everyone in your party sees this. Do not share private info.",
-			javax.swing.SwingConstants.CENTER);
+		JLabel warn = new JLabel(Txt.t("q6v"),
+			SwingConstants.CENTER);
 		warn.setFont(FontManager.getRunescapeSmallFont());
 		warn.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 		warn.setBorder(BorderFactory.createEmptyBorder(3, 4, 0, 4));

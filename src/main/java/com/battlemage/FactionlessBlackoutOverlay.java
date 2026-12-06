@@ -100,7 +100,7 @@ class FactionlessBlackoutOverlay extends Overlay
 		centre(g, "FACTION-LESS", cx, y, GOLD);
 		y += 30;
 		g.setFont(BODY);
-		centre(g, "Without a god, you may use only what all four gods allow.", cx, y, Color.WHITE);
+		centre(g, Txt.t("q4z"), cx, y, Color.WHITE);
 		y += 22;
 		centre(g, "Take off:", cx, y, new Color(210, 210, 210));
 		y += 24;
@@ -118,7 +118,7 @@ class FactionlessBlackoutOverlay extends Overlay
 		}
 		y += 8;
 		g.setFont(BODY);
-		centre(g, "Open the Equipment tab and unequip them to continue.", cx, y, GOLD);
+		centre(g, Txt.t("q50"), cx, y, GOLD);
 
 		// an arrow, bobbing, to the Equipment tab, and a ring round the tab
 		if (tab != null)

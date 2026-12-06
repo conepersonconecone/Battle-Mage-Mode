@@ -57,7 +57,7 @@ class Sfx
 		}
 		catch (Exception e)
 		{
-			log.debug("[BATTLE-MAGE] could not play {}", path, e);
+			log.debug(Txt.t("q7c"), path, e);
 		}
 	}
 
@@ -82,7 +82,7 @@ class Sfx
 		}
 		catch (Exception e)
 		{
-			log.debug("[BATTLE-MAGE] could not play {}", path, e);
+			log.debug(Txt.t("q7c"), path, e);
 		}
 	}
 }

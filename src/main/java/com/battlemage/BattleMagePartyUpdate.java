@@ -1,6 +1,7 @@
 package com.battlemage;
 
 import net.runelite.client.party.messages.PartyMemberMessage;
+import java.util.Objects;
 
 /**
  * What one Battle Mage tells the rest of their RuneLite party: their faction, aura, and which PKP
@@ -28,7 +29,7 @@ public class BattleMagePartyUpdate extends PartyMemberMessage
 	static final int FX_DEPLETION_PROOF = 1 << 6;
 	/** A drink's PKP scale: spells cost less. */
 	static final int FX_SPEND_LESS = 1 << 7;
-	/** Using the in-game PKP style. */
+	/** Effect particles on, on the X-Ray aura (either PKP style). Named for when only the in-game style had them. */
 	static final int IN_GAME = 1 << 8;
 	/** A drink's PKP scale: spells cost more. */
 	static final int FX_SPEND_MORE = 1 << 9;
@@ -92,8 +93,8 @@ public class BattleMagePartyUpdate extends PartyMemberMessage
 	/** Same content, ignoring who sent it. */
 	boolean sameAs(BattleMagePartyUpdate o)
 	{
-		return o != null && s == o.s && h == o.h && c == o.c && j == o.j && java.util.Objects.equals(g, o.g)
-			&& java.util.Objects.equals(f, o.f) && java.util.Objects.equals(n, o.n)
-			&& java.util.Objects.equals(a, o.a);
+		return o != null && s == o.s && h == o.h && c == o.c && j == o.j && Objects.equals(g, o.g)
+			&& Objects.equals(f, o.f) && Objects.equals(n, o.n)
+			&& Objects.equals(a, o.a);
 	}
 }

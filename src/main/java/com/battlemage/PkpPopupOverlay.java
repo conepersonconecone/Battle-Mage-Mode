@@ -14,6 +14,10 @@ import net.runelite.api.widgets.Widget;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
+import java.awt.AlphaComposite;
+import java.awt.Composite;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 
 /**
  * Floats +/- PKP change notifications upward just above the Report button box. Newer changes appear at the
@@ -37,10 +41,18 @@ class PkpPopupOverlay extends Overlay
 	private final Appearance look;
 	private final Rules rules;
 	private final PkpOrbOverlay orb;
+	private final PopupIcons icons;
+	private final EffectTimerOverlay badges;
+
+	/** Gap between a popup's picture and its words. */
+	private static final int ICON_GAP = 3;
 
 	@Inject
-	PkpPopupOverlay(Client client, BattleMagePlugin plugin, Appearance look, Rules rules, PkpOrbOverlay orb)
+	PkpPopupOverlay(Client client, BattleMagePlugin plugin, Appearance look, Rules rules, PkpOrbOverlay orb,
+		PopupIcons icons, EffectTimerOverlay badges)
 	{
+		this.badges = badges;
+		this.icons = icons;
 		this.orb = orb;
 		this.client = client;
 		this.plugin = plugin;
@@ -88,59 +100,15 @@ class PkpPopupOverlay extends Overlay
 			return null;
 		}
 
-		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
-		final FontMetrics fm = g.getFontMetrics();
+		// above the Report button: centred on it, newest at the bottom pushing older ones up
+		final List<Line> lines = lines(g, popups);
 		final int cx = b.x + b.width / 2;
 		final int baseY = b.y - 6;
-		final long now = System.currentTimeMillis();
-		final long life = Math.max(1, look.pkpPopupSeconds()) * 1000L;
-		final int n = popups.size();
-
-		for (int i = 0; i < n; i++)
+		for (int i = 0; i < lines.size(); i++)
 		{
-			BattleMagePlugin.PkpPopup p = popups.get(i);
-			double age = (now - p.spawnMs) / (double) life;
-			if (age < 0 || age >= 1.0)
-			{
-				continue;
-			}
-			int slot = n - 1 - i;                 // newest at the bottom, older pushed up
-			int rise = (int) Math.round(age * 12); // gentle upward drift as it fades
-			int y = baseY - slot * 18 - rise;
-			int alpha = Math.max(0, Math.min(255, (int) Math.round(255 * (1.0 - age))));
-			if (p.label != null)
-			{
-				// a state that something stopped: words in that state's colour, a size smaller so a
-				// long label still fits the column, with a stronger outline to read over the game
-				Font old = g.getFont();
-				g.setFont(LABEL_FONT);
-				FontMetrics lfm = g.getFontMetrics();
-				int lx = cx - lfm.stringWidth(p.label) / 2;
-				Color lc = p.color;
-				g.setColor(new Color(0, 0, 0, (int) (alpha * 0.85)));
-				g.drawString(p.label, lx + 1, y + 1);
-				g.drawString(p.label, lx - 1, y + 1);
-				g.setColor(new Color(lc.getRed(), lc.getGreen(), lc.getBlue(), alpha));
-				g.drawString(p.label, lx, y);
-				g.setFont(old);
-				continue;
-			}
-			String text = plugin.fmtPkpDelta(p.delta);
-			int tx = cx - fm.stringWidth(text) / 2;
-
-			// loss is always red; gain is cyan like overcharge. When poisoned, both shift toward a sickly
-			// green to show poison is affecting PKP gain/loss. Deliberately independent of the bar glow colour.
-			Color col = p.delta >= 0 ? look.overchargeColor() : new Color(0xFF2A2A);
-			if (plugin.isPoisoned())
-			{
-				col = blend(col, new Color(80, 200, 85), 0.55f);
-			}
-
-			g.setColor(new Color(0, 0, 0, (int) (alpha * 0.7)));
-			g.drawString(text, tx + 1, y + 1);
-			g.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(), alpha));
-			g.drawString(text, tx, y);
+			final Line l = lines.get(i);
+			final int rise = (int) Math.round(l.age * 12);
+			draw(g, l, cx - l.width / 2, baseY - i * 18 - rise);
 		}
 		return null;
 	}
@@ -153,9 +121,12 @@ class PkpPopupOverlay extends Overlay
 		final Color color;
 		final int alpha;
 		final double age;
+		/** The whole line: picture, gap and words. */
 		final int width;
+		/** Where it came from, or null. */
+		final BufferedImage icon;
 
-		Line(String text, Font font, Color color, int alpha, double age, int width)
+		Line(String text, Font font, Color color, int alpha, double age, int width, BufferedImage icon)
 		{
 			this.text = text;
 			this.font = font;
@@ -163,6 +134,7 @@ class PkpPopupOverlay extends Overlay
 			this.alpha = alpha;
 			this.age = age;
 			this.width = width;
+			this.icon = icon;
 		}
 	}
 
@@ -177,8 +149,21 @@ class PkpPopupOverlay extends Overlay
 	private void renderAtBar(Graphics2D g, List<BattleMagePlugin.PkpPopup> popups, Rectangle bb)
 	{
 		final List<Line> lines = lines(g, popups);
-		final boolean right = look.pkpBarPopupsRight();
 		final boolean below = look.pkpBarPopupsBelow();
+		// effect badges showing near the bar: the popups take the other end of the bar (badges on the
+		// right, popups on the left, and the reverse) so the two never overlap. Otherwise, the chosen end.
+		boolean right = look.pkpBarPopupsRight();
+		final Rectangle bd = badges.shownBounds();
+		if (bd != null)
+		{
+			final int reach = 200;
+			final boolean near = bd.x < bb.x + bb.width + reach && bd.x + bd.width > bb.x - reach
+				&& bd.y < bb.y + bb.height + reach && bd.y + bd.height > bb.y - reach;
+			if (near)
+			{
+				right = bd.x + bd.width / 2 < bb.x + bb.width / 2;
+			}
+		}
 		int offset = 0;
 		for (Line l : lines)
 		{
@@ -186,7 +171,7 @@ class PkpPopupOverlay extends Overlay
 			int drift = (int) Math.round(l.age * DRIFT);
 			int x = right ? bb.x + bb.width - l.width : bb.x;
 			int y = below ? bb.y + bb.height + fm.getAscent() + 2 + offset + drift : bb.y - 6 - offset - drift;
-			draw(g, l, x, y);
+			draw(g, l, x, y, right);
 			offset += fm.getAscent() + 2;
 		}
 	}
@@ -210,7 +195,7 @@ class PkpPopupOverlay extends Overlay
 		final long life = Math.max(1, look.pkpPopupSeconds()) * 1000L;
 
 		// newest first: it sits nearest the orb, older ones further out
-		final java.util.ArrayList<Line> lines = new java.util.ArrayList<>();
+		final ArrayList<Line> lines = new ArrayList<>();
 		for (int i = popups.size() - 1; i >= 0; i--)
 		{
 			BattleMagePlugin.PkpPopup p = popups.get(i);
@@ -223,7 +208,10 @@ class PkpPopupOverlay extends Overlay
 			Font font = p.label != null ? LABEL_FONT : NUMBER_FONT;
 			String text = p.label != null ? p.label : plugin.fmtPkpDelta(p.delta);
 			Color col = p.label != null ? p.color : numberColor(p.delta);
-			lines.add(new Line(text, font, col, alpha, age, g.getFontMetrics(font).stringWidth(text)));
+			final FontMetrics fm = g.getFontMetrics(font);
+			final BufferedImage icon = icons.icon(p.src, fm.getAscent() + 2);
+			final int width = fm.stringWidth(text) + (icon != null ? icon.getWidth() + ICON_GAP : 0);
+			lines.add(new Line(text, font, col, alpha, age, width, icon));
 		}
 		return lines;
 	}
@@ -245,7 +233,7 @@ class PkpPopupOverlay extends Overlay
 				int drift = (int) Math.round(l.age * DRIFT);
 				int x = rightwards ? ob.x + ob.width + offset + drift : ob.x - offset - drift - l.width;
 				int y = cy + (fm.getAscent() - fm.getDescent()) / 2;
-				draw(g, l, x, y);
+				draw(g, l, x, y, !rightwards);
 				offset += l.width + 8;
 			}
 		}
@@ -253,16 +241,19 @@ class PkpPopupOverlay extends Overlay
 		{
 			// away from the nearer edge: upwards in the lower half of the screen, downwards in the upper
 			final boolean upwards = cy >= client.getCanvasHeight() / 2;
+			// lined up with the orb's outer edge, so it can sit in a corner: the left edge normally (number
+			// on the left), the right edge when flipped (number on the right)
+			final boolean flipped = look.pkpOrbFlipped();
 			int offset = 0;
 			for (Line l : lines)
 			{
 				FontMetrics fm = g.getFontMetrics(l.font);
 				int drift = (int) Math.round(l.age * DRIFT);
-				// centred on the number, not on the whole orb-and-number
-				Integer numberX = orb.numberCentreX();
-				int x = (numberX != null ? numberX : cx) - l.width / 2;
+				int x = flipped ? ob.x + ob.width - l.width : ob.x;
+				// and never off the side of the screen, however wide the line
+				x = Math.max(2, Math.min(x, client.getCanvasWidth() - l.width - 2));
 				int y = upwards ? ob.y - 6 - offset - drift : ob.y + ob.height + fm.getAscent() + 2 + offset + drift;
-				draw(g, l, x, y);
+				draw(g, l, x, y, flipped);
 				offset += fm.getAscent() + 2;
 			}
 		}
@@ -270,6 +261,29 @@ class PkpPopupOverlay extends Overlay
 
 	private static void draw(Graphics2D g, Line l, int x, int y)
 	{
+		draw(g, l, x, y, false);
+	}
+
+	/**
+	 * One line at (x, baseline y). The picture goes on the side the line is lined up to (the orb's or
+	 * bar's edge): before the words normally, after them when iconRight, so a long line never pushes it
+	 * away from the orb.
+	 */
+	private static void draw(Graphics2D g, Line l, int x, int y, boolean iconRight)
+	{
+		if (l.icon != null)
+		{
+			// the picture sits on the words' line, faded with them
+			final FontMetrics fm = g.getFontMetrics(l.font);
+			final Composite was = g.getComposite();
+			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, l.alpha / 255f));
+			g.drawImage(l.icon, iconRight ? x + l.width - l.icon.getWidth() : x, y - fm.getAscent() - 1, null);
+			g.setComposite(was);
+			if (!iconRight)
+			{
+				x += l.icon.getWidth() + ICON_GAP;
+			}
+		}
 		g.setFont(l.font);
 		g.setColor(new Color(0, 0, 0, (int) (l.alpha * 0.8)));
 		g.drawString(l.text, x + 1, y + 1);

@@ -92,7 +92,7 @@ class IllegalBehaviorOverlay extends Overlay
 			// repeated warning text along the diagonals
 			gg.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.max(20, vw / 22)));
 			FontMetrics fm = gg.getFontMetrics();
-			String msg = "ILLEGAL BEHAVIOR DETECTED";
+			String msg = Txt.t("q5h");
 			int tw = fm.stringWidth(msg);
 			int rowH = band * 2;
 			int row = 0;

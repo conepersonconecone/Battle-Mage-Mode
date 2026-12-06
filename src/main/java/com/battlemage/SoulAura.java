@@ -13,6 +13,12 @@ import net.runelite.api.Player;
 import net.runelite.api.RuneLiteObject;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.util.Text;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * The Soul aura: the game's own Soul Wars glow (the one shown under a player who has just
@@ -66,9 +72,9 @@ class SoulAura
 	}
 
 	/** The glows in the world: yours, and one per party member who chose the Soul aura. */
-	private final java.util.Map<String, Glow> glows = new java.util.HashMap<>();
+	private final Map<String, Glow> glows = new HashMap<>();
 	/** The recoloured glow model for each god, built once. */
-	private final java.util.EnumMap<Faction, Model> models = new java.util.EnumMap<>(Faction.class);
+	private final EnumMap<Faction, Model> models = new EnumMap<>(Faction.class);
 
 	@Inject
 	SoulAura(Client client, Oath oath, Appearance look, PartySync party)
@@ -88,7 +94,7 @@ class SoulAura
 			return;
 		}
 		int plane = client.getTopLevelWorldView().getPlane();
-		java.util.Set<String> wanted = new java.util.HashSet<>();
+		Set<String> wanted = new HashSet<>();
 
 		Player me = client.getLocalPlayer();
 		Faction faction = oath.getFaction();
@@ -100,7 +106,7 @@ class SoulAura
 		// party members who chose the Soul aura get theirs under them too
 		if (look.partyAuras())
 		{
-			java.util.Map<String, PartySync.Mate> mates = party.matesByName();
+			Map<String, PartySync.Mate> mates = party.matesByName();
 			if (!mates.isEmpty())
 			{
 				for (Player p : client.getPlayers())
@@ -120,10 +126,10 @@ class SoulAura
 		}
 
 		// anyone no longer wanting a glow (or out of sight) loses it
-		java.util.Iterator<java.util.Map.Entry<String, Glow>> it = glows.entrySet().iterator();
+		Iterator<Map.Entry<String, Glow>> it = glows.entrySet().iterator();
 		while (it.hasNext())
 		{
-			java.util.Map.Entry<String, Glow> e = it.next();
+			Map.Entry<String, Glow> e = it.next();
 			if (!wanted.contains(e.getKey()))
 			{
 				e.getValue().obj.setActive(false);
@@ -133,7 +139,7 @@ class SoulAura
 	}
 
 	/** Puts the glow for {@code key} under {@code who}, in {@code faction}'s colour. */
-	private void place(String key, Player who, Faction faction, int plane, java.util.Set<String> wanted)
+	private void place(String key, Player who, Faction faction, int plane, Set<String> wanted)
 	{
 		LocalPoint at = who.getLocalLocation();
 		if (at == null)

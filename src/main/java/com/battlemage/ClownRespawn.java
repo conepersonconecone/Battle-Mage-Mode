@@ -8,6 +8,7 @@ import net.runelite.api.Player;
 import net.runelite.api.PlayerComposition;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.kit.KitType;
+import java.util.Arrays;
 
 /**
  * After dying to Brutus without a Cowbell amulet: you respawn dressed as a clown, do the Jig, then
@@ -258,7 +259,7 @@ class ClownRespawn
 			return false;
 		}
 		PlayerComposition look = me.getPlayerComposition();
-		return look == null || !java.util.Arrays.equals(look.getEquipmentIds(), clownOutfit);
+		return look == null || !Arrays.equals(look.getEquipmentIds(), clownOutfit);
 	}
 
 	/** Puts the real outfit back, unless the game has already sent a newer one. */

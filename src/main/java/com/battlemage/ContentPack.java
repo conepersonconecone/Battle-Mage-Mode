@@ -426,7 +426,7 @@ public class ContentPack
 	{
 		public int chance;
 		public Map<String, Integer> discount = new LinkedHashMap<>();
-		public java.util.List<String> free = new java.util.ArrayList<>();
+		public List<String> free = new ArrayList<>();
 		/** Only while the player is poisoned (the Frog mask). */
 		public boolean whenPoisoned;
 	}
@@ -437,13 +437,13 @@ public class ContentPack
 	 */
 	public static class SetSpellChance extends CarriedSpellChance
 	{
-		public java.util.List<java.util.List<String>> pieces = new java.util.ArrayList<>();
+		public List<List<String>> pieces = new ArrayList<>();
 		/** How many of the pieces must be worn; 0 means all of them. */
 		public int minPieces;
 		/** The most pieces it applies with (0 = no limit), so a bigger tier can take over. */
 		public int maxPieces;
 		/** The only gods it works for (SARADOMIN, ZAROS...); empty means every one. */
-		public java.util.List<String> factions = new java.util.ArrayList<>();
+		public List<String> factions = new ArrayList<>();
 	}
 
 	/**
@@ -457,9 +457,9 @@ public class ContentPack
 	 */
 	public static class SetActionChance
 	{
-		public java.util.List<java.util.List<String>> pieces = new java.util.ArrayList<>();
+		public List<List<String>> pieces = new ArrayList<>();
 		public int minPieces;
-		public java.util.List<String> factions = new java.util.ArrayList<>();
+		public List<String> factions = new ArrayList<>();
 		public int chance;
 		public String effect;
 		/** PKP taken off, for the "...GainMinus" effects. */
@@ -474,10 +474,10 @@ public class ContentPack
 	 */
 	public static class PoweredAttacks
 	{
-		public java.util.List<Integer> animationIds = new java.util.ArrayList<>();
+		public List<Integer> animationIds = new ArrayList<>();
 		public Map<String, Integer> costs = new LinkedHashMap<>();
 		/** Powered staves that may autocast (every version of Thammaron's and the Accursed sceptre): each attack costs as above. */
-		public java.util.List<String> autocastItems = new java.util.ArrayList<>();
+		public List<String> autocastItems = new ArrayList<>();
 	}
 
 	/**
@@ -488,7 +488,7 @@ public class ContentPack
 	 */
 	public static class ThrallBeads
 	{
-		public java.util.List<String> items = new java.util.ArrayList<>();
+		public List<String> items = new ArrayList<>();
 		public int magicCostPercent = 100;
 		public int meleeGainPercent = 100;
 		public int rangedGainPercent = 100;
@@ -501,7 +501,7 @@ public class ContentPack
 	 */
 	public static class ElementSwap
 	{
-		public java.util.List<String> items = new java.util.ArrayList<>();
+		public List<String> items = new ArrayList<>();
 		public int depletionBuffer;
 	}
 

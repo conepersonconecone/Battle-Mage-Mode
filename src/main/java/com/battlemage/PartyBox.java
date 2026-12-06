@@ -26,6 +26,29 @@ import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
+import java.awt.AlphaComposite;
+import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.UnsupportedFlavorException;
+import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Locale;
+import java.util.function.Supplier;
+import javax.swing.ImageIcon;
+import javax.swing.JCheckBox;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.SwingConstants;
+import net.runelite.client.util.ImageUtil;
+import net.runelite.client.util.LinkBrowser;
 
 /**
  * The side panel's Party section. Create, join, leave and copy the passphrase right here: it all goes
@@ -56,12 +79,12 @@ class PartyBox extends JPanel
 	private boolean lastVirtual;
 	private boolean lastWorlds;
 	/** Each god's crest, sized for the banner beside the spellbook. */
-	private final Map<Faction, javax.swing.ImageIcon> crests = new java.util.EnumMap<>(Faction.class);
-	private final javax.swing.JCheckBox headBars = new javax.swing.JCheckBox("Show teammates' PKP status in game");
+	private final Map<Faction, ImageIcon> crests = new EnumMap<>(Faction.class);
+	private final JCheckBox headBars = new JCheckBox(Txt.t("q5v"));
 	/** The four gods' crests under the title: lit while that god's bond is running in your party. */
-	private final JPanel godRow = new JPanel(new java.awt.GridLayout(1, 4, 6, 0));
-	private final Map<Faction, JLabel> godIcons = new java.util.EnumMap<>(Faction.class);
-	private java.util.function.Supplier<GodBonds.Snapshot> bonds = () -> GodBonds.Snapshot.EMPTY;
+	private final JPanel godRow = new JPanel(new GridLayout(1, 4, 6, 0));
+	private final Map<Faction, JLabel> godIcons = new EnumMap<>(Faction.class);
+	private Supplier<GodBonds.Snapshot> bonds = () -> GodBonds.Snapshot.EMPTY;
 
 	PartyBox(PartySync party, Appearance look, SpriteManager spriteManager, ItemManager itemManager, PartyAvatar avatar)
 	{
@@ -98,11 +121,11 @@ class PartyBox extends JPanel
 		setAlignmentX(Component.LEFT_ALIGNMENT);
 		setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0));
 
-		JLabel title = new JLabel("Party", javax.swing.SwingConstants.CENTER);
+		JLabel title = new JLabel("Party", SwingConstants.CENTER);
 		title.setFont(FontManager.getRunescapeBoldFont());
 		title.setForeground(Color.WHITE);
 		title.setAlignmentX(Component.LEFT_ALIGNMENT);
-		title.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, title.getPreferredSize().height));
+		title.setMaximumSize(new Dimension(Integer.MAX_VALUE, title.getPreferredSize().height));
 		add(title);
 		add(Box.createVerticalStrut(4));
 
@@ -114,21 +137,21 @@ class PartyBox extends JPanel
 			{
 				continue;
 			}
-			final JLabel l = new JLabel("", javax.swing.SwingConstants.CENTER);
+			final JLabel l = new JLabel("", SwingConstants.CENTER);
 			l.setFont(FontManager.getRunescapeSmallFont());
-			l.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
-			l.setVerticalTextPosition(javax.swing.SwingConstants.BOTTOM);
+			l.setHorizontalTextPosition(SwingConstants.CENTER);
+			l.setVerticalTextPosition(SwingConstants.BOTTOM);
 			godIcons.put(f, l);
 			godRow.add(l);
 		}
-		godRow.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 40));
+		godRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
 		add(godRow);
 		add(Box.createVerticalStrut(4));
 
 		headBars.setFont(FontManager.getRunescapeSmallFont());
 		headBars.setOpaque(false);
 		headBars.setFocusPainted(false);
-		headBars.setToolTipText("Outline and badges on party members in game for their PKP states (Overload, Depleted, Frozen...)");
+		headBars.setToolTipText(Txt.t("q5w"));
 		headBars.setSelected(look.partyHeadBars());
 		headBars.addActionListener(e -> look.setPartyHeadBars(headBars.isSelected()));
 
@@ -261,20 +284,20 @@ class PartyBox extends JPanel
 	{
 		if (!m.battleMage)
 		{
-			return java.util.Collections.emptyList();
+			return Collections.emptyList();
 		}
-		final List<com.battlemage.party.PartyUi.Chip> out = new java.util.ArrayList<>();
+		final List<com.battlemage.party.PartyUi.Chip> out = new ArrayList<>();
 		if (m.memberId == party.leaderId())
 		{
 			out.add(new com.battlemage.party.PartyUi.Chip("Leader", new Color(240, 200, 90),
-				"Leads the party: can start ready checks"));
+				Txt.t("q5x")));
 		}
 		if (party.readyCheckShowing())
 		{
 			final Boolean a = party.readyAnswer(m.memberId);
 			if (a == null)
 			{
-				out.add(new com.battlemage.party.PartyUi.Chip("...", ColorScheme.LIGHT_GRAY_COLOR, "Hasn't answered the ready check"));
+				out.add(new com.battlemage.party.PartyUi.Chip("...", ColorScheme.LIGHT_GRAY_COLOR, Txt.t("q5y")));
 			}
 			else if (a)
 			{
@@ -293,7 +316,7 @@ class PartyBox extends JPanel
 	}
 
 	/** Where the party box reads the god bonds from (the plugin). */
-	void setBonds(java.util.function.Supplier<GodBonds.Snapshot> source)
+	void setBonds(Supplier<GodBonds.Snapshot> source)
 	{
 		bonds = source == null ? () -> GodBonds.Snapshot.EMPTY : source;
 		refresh();
@@ -315,11 +338,11 @@ class PartyBox extends JPanel
 			final Faction f = e.getKey();
 			final JLabel l = e.getValue();
 			final int tier = s.tier(f);
-			final javax.swing.ImageIcon c = crest(f);
+			final ImageIcon c = crest(f);
 			if (c != null)
 			{
-				l.setIcon(tier > 0 ? c : new javax.swing.ImageIcon(faded(
-					net.runelite.client.util.ImageUtil.grayscaleImage(toImage(c)))));
+				l.setIcon(tier > 0 ? c : new ImageIcon(faded(
+					ImageUtil.grayscaleImage(toImage(c)))));
 			}
 			l.setText(tier == 2 ? "\u25CF\u25CF" : tier == 1 ? "\u25CF" : " ");
 			l.setForeground(f.getPrimary());
@@ -328,29 +351,29 @@ class PartyBox extends JPanel
 	}
 
 	/** A grey crest at 45% strength: there, but clearly not lit. */
-	private static java.awt.image.BufferedImage faded(java.awt.image.BufferedImage src)
+	private static BufferedImage faded(BufferedImage src)
 	{
-		final java.awt.image.BufferedImage b = new java.awt.image.BufferedImage(
-			src.getWidth(), src.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
-		final java.awt.Graphics2D g = b.createGraphics();
-		g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.45f));
+		final BufferedImage b = new BufferedImage(
+			src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
+		final Graphics2D g = b.createGraphics();
+		g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
 		g.drawImage(src, 0, 0, null);
 		g.dispose();
 		return b;
 	}
 
-	private static java.awt.image.BufferedImage toImage(javax.swing.ImageIcon icon)
+	private static BufferedImage toImage(ImageIcon icon)
 	{
-		final java.awt.image.BufferedImage b = new java.awt.image.BufferedImage(
-			Math.max(1, icon.getIconWidth()), Math.max(1, icon.getIconHeight()), java.awt.image.BufferedImage.TYPE_INT_ARGB);
-		final java.awt.Graphics2D g = b.createGraphics();
+		final BufferedImage b = new BufferedImage(
+			Math.max(1, icon.getIconWidth()), Math.max(1, icon.getIconHeight()), BufferedImage.TYPE_INT_ARGB);
+		final Graphics2D g = b.createGraphics();
 		icon.paintIcon(null, g, 0, 0);
 		g.dispose();
 		return b;
 	}
 
 	/** The god's crest for the banner (the panel's own 20px faction icon), or null. */
-	private javax.swing.ImageIcon crest(Faction f)
+	private ImageIcon crest(Faction f)
 	{
 		if (f == null)
 		{
@@ -360,8 +383,8 @@ class PartyBox extends JPanel
 		{
 			try
 			{
-				return new javax.swing.ImageIcon(net.runelite.client.util.ImageUtil.loadImageResource(
-					PartyBox.class, "/nav-icon-" + k.name().toLowerCase(java.util.Locale.ROOT) + ".png"));
+				return new ImageIcon(ImageUtil.loadImageResource(
+					PartyBox.class, "/nav-icon-" + k.name().toLowerCase(Locale.ROOT) + ".png"));
 			}
 			catch (RuntimeException ex)
 			{
@@ -371,16 +394,16 @@ class PartyBox extends JPanel
 	}
 
 	/** Clicking your own picture square: paste a picture, or remove the one you have. */
-	private void pictureMenu(java.awt.event.MouseEvent e)
+	private void pictureMenu(MouseEvent e)
 	{
-		final javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-		final javax.swing.JMenuItem choose = new javax.swing.JMenuItem("Paste party picture");
-		choose.setToolTipText("Right-click a picture anywhere, choose Copy image, then use this");
+		final JPopupMenu menu = new JPopupMenu();
+		final JMenuItem choose = new JMenuItem(Txt.t("q5z"));
+		choose.setToolTipText(Txt.t("q60"));
 		choose.addActionListener(a -> pastePicture());
 		menu.add(choose);
 		if (avatar.mine() != null)
 		{
-			final javax.swing.JMenuItem remove = new javax.swing.JMenuItem("Remove party picture");
+			final JMenuItem remove = new JMenuItem(Txt.t("q61"));
 			remove.addActionListener(a ->
 			{
 				avatar.remove();
@@ -396,24 +419,23 @@ class PartyBox extends JPanel
 	{
 		try
 		{
-			final java.awt.datatransfer.Clipboard clip = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
-			if (!clip.isDataFlavorAvailable(java.awt.datatransfer.DataFlavor.imageFlavor))
+			final Clipboard clip = Toolkit.getDefaultToolkit().getSystemClipboard();
+			if (!clip.isDataFlavorAvailable(DataFlavor.imageFlavor))
 			{
 				JOptionPane.showMessageDialog(this,
-					"Copy a picture first: right-click an image (in your browser, Discord and so on),\n"
-						+ "choose Copy image, then use Paste party picture again.",
+					Txt.t("q62"),
 					"Party picture", JOptionPane.INFORMATION_MESSAGE);
 				return;
 			}
-			avatar.choose((java.awt.Image) clip.getData(java.awt.datatransfer.DataFlavor.imageFlavor));
+			avatar.choose((Image) clip.getData(DataFlavor.imageFlavor));
 			party.avatarChanged();
 		}
-		catch (java.awt.datatransfer.UnsupportedFlavorException | IllegalStateException | ClassCastException ex)
+		catch (UnsupportedFlavorException | IllegalStateException | ClassCastException ex)
 		{
-			JOptionPane.showMessageDialog(this, "Couldn't read the copied picture. Try copying it again.",
+			JOptionPane.showMessageDialog(this, Txt.t("q63"),
 				"Party picture", JOptionPane.ERROR_MESSAGE);
 		}
-		catch (java.io.IOException ex)
+		catch (IOException ex)
 		{
 			JOptionPane.showMessageDialog(this, ex.getMessage(), "Party picture", JOptionPane.ERROR_MESSAGE);
 		}
@@ -426,16 +448,16 @@ class PartyBox extends JPanel
 		{
 			JPanel row = new JPanel(new GridLayout(1, 2, 4, 0));
 			row.setOpaque(false);
-			row.add(button("Create party", "Start a new party and get a passphrase to give your friends",
+			row.add(button("Create party", Txt.t("q64"),
 				e -> party.create()));
-			row.add(button("Join party", "Join a friend's party with their passphrase", e -> askToJoin()));
+			row.add(button("Join party", Txt.t("q65"), e -> askToJoin()));
 			controls.add(fill(row));
 
 			String last = party.lastPassphrase();
 			if (!last.isEmpty())
 			{
 				controls.add(Box.createVerticalStrut(4));
-				controls.add(fill(button("Rejoin last party", "Join your last party again", e -> party.join(last))));
+				controls.add(fill(button("Rejoin last party", Txt.t("q66"), e -> party.join(last))));
 			}
 
 		}
@@ -446,7 +468,7 @@ class PartyBox extends JPanel
 			JPanel row = new JPanel(new GridLayout(1, 2, 4, 0));
 			row.setOpaque(false);
 			// once the passphrase is what's on your clipboard, the button pastes it into the game's chat box
-			copyButton = button("Copy passphrase", "Copy the passphrase to send to friends", e ->
+			copyButton = button("Copy passphrase", Txt.t("q67"), e ->
 			{
 				if (clipboardHas(pass))
 				{
@@ -464,18 +486,18 @@ class PartyBox extends JPanel
 			row.add(leave);
 			controls.add(fill(row));
 			controls.add(Box.createVerticalStrut(4));
-			chatButton = button(chatLabel(), "Open the party chat in its own window", e -> openChat());
+			chatButton = button(chatLabel(), Txt.t("q68"), e -> openChat());
 			voiceButton = button("Voice chat", "", e -> openVoice());
-			voiceButton.addMouseListener(new java.awt.event.MouseAdapter()
+			voiceButton.addMouseListener(new MouseAdapter()
 			{
 				@Override
-				public void mousePressed(java.awt.event.MouseEvent e)
+				public void mousePressed(MouseEvent e)
 				{
 					voiceMenu(e);
 				}
 
 				@Override
-				public void mouseReleased(java.awt.event.MouseEvent e)
+				public void mouseReleased(MouseEvent e)
 				{
 					voiceMenu(e);
 				}
@@ -487,12 +509,12 @@ class PartyBox extends JPanel
 			controls.add(fill(talk));
 			updateVoiceButton();
 			controls.add(Box.createVerticalStrut(4));
-			readyRow = new JPanel(new java.awt.GridLayout(1, 0, 4, 0));
+			readyRow = new JPanel(new GridLayout(1, 0, 4, 0));
 			readyRow.setOpaque(false);
 			readyShownFor = null;
 			controls.add(fill(readyRow));
 			controls.add(Box.createVerticalStrut(4));
-			linkRow = new JPanel(new java.awt.GridLayout(1, 0, 4, 0));
+			linkRow = new JPanel(new GridLayout(1, 0, 4, 0));
 			linkRow.setOpaque(false);
 			linkShownFor = null;
 			controls.add(fill(linkRow));
@@ -524,9 +546,9 @@ class PartyBox extends JPanel
 		final boolean leader = party.isLeader();
 		voiceButton.setEnabled(true);
 		voiceButton.setToolTipText(link != null
-			? "Open the party's voice chat: " + link + (leader ? ". Right-click to change it." : "")
-			: "Copy the passphrase and open the Battle Mage Mode voice server: type /room there and paste it"
-				+ (leader ? ". Right-click to set your own link instead." : ""));
+			? Txt.t("q69") + link + (leader ? Txt.t("q6a") : "")
+			: Txt.t("q6b")
+				+ (leader ? Txt.t("q6c") : ""));
 	}
 
 	private void openVoice()
@@ -542,23 +564,23 @@ class PartyBox extends JPanel
 				updateCopyButton();
 			}
 		}
-		net.runelite.client.util.LinkBrowser.browse(link != null ? link : DEFAULT_VOICE_LINK);
+		LinkBrowser.browse(link != null ? link : DEFAULT_VOICE_LINK);
 	}
 
 	/** The leader's right-click menu on Voice chat: set or clear the party's link. */
-	private void voiceMenu(java.awt.event.MouseEvent e)
+	private void voiceMenu(MouseEvent e)
 	{
 		if (!e.isPopupTrigger() || !party.isLeader())
 		{
 			return;
 		}
-		final javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-		final javax.swing.JMenuItem set = new javax.swing.JMenuItem(party.voiceLink() == null ? "Set voice link..." : "Change voice link...");
+		final JPopupMenu menu = new JPopupMenu();
+		final JMenuItem set = new JMenuItem(party.voiceLink() == null ? "Set voice link..." : Txt.t("q6d"));
 		set.addActionListener(a -> askVoiceLink());
 		menu.add(set);
 		if (party.voiceLink() != null)
 		{
-			final javax.swing.JMenuItem clear = new javax.swing.JMenuItem("Remove voice link");
+			final JMenuItem clear = new JMenuItem("Remove voice link");
 			clear.addActionListener(a -> party.setVoiceLink(""));
 			menu.add(clear);
 		}
@@ -569,13 +591,13 @@ class PartyBox extends JPanel
 	{
 		final String current = party.voiceLink();
 		final String link = (String) JOptionPane.showInputDialog(this,
-			"Discord invite for your party (discord.gg/...):", "Voice chat link", JOptionPane.PLAIN_MESSAGE,
+			Txt.t("q6e"), "Voice chat link", JOptionPane.PLAIN_MESSAGE,
 			null, null, current == null ? "" : current);
 		if (link != null && !party.setVoiceLink(link))
 		{
 			JOptionPane.showMessageDialog(this, party.isLeader()
 				? "That isn't a Discord invite link (like https://discord.gg/abc123)."
-				: "Only the party leader can set the voice chat link.");
+				: Txt.t("q6f"));
 		}
 		updateVoiceButton();
 	}
@@ -598,8 +620,8 @@ class PartyBox extends JPanel
 		{
 			copyButton.setText(text);
 			copyButton.setToolTipText(paste
-				? "Put the passphrase in the game's chat box (or the private message you're writing): press Enter to share it"
-				: "Copy the passphrase to send to friends");
+				? Txt.t("q6g")
+				: Txt.t("q67"));
 		}
 	}
 
@@ -608,10 +630,10 @@ class PartyBox extends JPanel
 	{
 		try
 		{
-			final Object v = Toolkit.getDefaultToolkit().getSystemClipboard().getData(java.awt.datatransfer.DataFlavor.stringFlavor);
+			final Object v = Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
 			return v instanceof String && ((String) v).trim().equalsIgnoreCase(text);
 		}
-		catch (java.awt.datatransfer.UnsupportedFlavorException | java.io.IOException | IllegalStateException ex)
+		catch (UnsupportedFlavorException | IOException | IllegalStateException ex)
 		{
 			return false;
 		}
@@ -650,23 +672,23 @@ class PartyBox extends JPanel
 		readyRow.removeAll();
 		if (answer)
 		{
-			JButton yes = button("Ready", "Tell the party you're ready", e -> party.answerReady(true));
+			JButton yes = button("Ready", Txt.t("q6h"), e -> party.answerReady(true));
 			yes.setForeground(new Color(110, 230, 110));
-			JButton no = button("Not ready", "Tell the party you're not ready", e -> party.answerReady(false));
+			JButton no = button("Not ready", Txt.t("q6i"), e -> party.answerReady(false));
 			no.setForeground(new Color(240, 90, 90));
 			readyRow.add(yes);
 			readyRow.add(no);
 		}
 		else if (leader)
 		{
-			JButton ask = button(open ? "Ready check running..." : wait > 0 ? "Ready check (" + wait + ")" : "Ready check",
-				"Ask everyone in the party whether they're ready", e -> party.startReadyCheck());
+			JButton ask = button(open ? Txt.t("q6j") : wait > 0 ? "Ready check (" + wait + ")" : "Ready check",
+				Txt.t("q6k"), e -> party.startReadyCheck());
 			ask.setEnabled(!open && wait == 0);
 			readyRow.add(ask);
 		}
 		else
 		{
-			JLabel who = new JLabel(leaderName == null ? "" : "Party leader: " + leaderName, javax.swing.SwingConstants.CENTER);
+			JLabel who = new JLabel(leaderName == null ? "" : "Party leader: " + leaderName, SwingConstants.CENTER);
 			who.setFont(FontManager.getRunescapeSmallFont());
 			who.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
 			readyRow.add(who);
@@ -698,28 +720,25 @@ class PartyBox extends JPanel
 		linkRow.removeAll();
 		if (leader)
 		{
-			JButton link = button("Link groups", "Enter another group's passphrase: your whole group joins them. "
-				+ "You share visuals, but keep your own leader, ready check, chat, voice link and god bonds "
-				+ "(up to " + PartySync.MAX_GROUPS + " groups)", e -> askLink());
+			JButton link = button("Link groups", Txt.t("q6l") + PartySync.MAX_GROUPS + " groups)", e -> askLink());
 			link.setEnabled(groups < PartySync.MAX_GROUPS);
 			linkRow.add(link);
 			if (groups > 1)
 			{
-				linkRow.add(button("Unlink", "Take your group out of the alliance into a new party of its own",
+				linkRow.add(button("Unlink", Txt.t("q6m"),
 					e -> party.unlink()));
 			}
 		}
 		if (groups > 1)
 		{
-			JLabel info = new JLabel(groups + " groups linked, " + everyone + " players", javax.swing.SwingConstants.CENTER);
+			JLabel info = new JLabel(groups + " groups linked, " + everyone + " players", SwingConstants.CENTER);
 			info.setFont(FontManager.getRunescapeSmallFont());
 			info.setForeground(ColorScheme.LIGHT_GRAY_COLOR);
-			info.setToolTipText("Linked groups see each other's visuals. Your leader, ready check, chat, voice link "
-				+ "and god bonds are your group's own.");
+			info.setToolTipText(Txt.t("q6n"));
 			if (leader)
 			{
-				linkRow.setLayout(new java.awt.GridLayout(0, 1, 0, 2));
-				final JPanel buttons = new JPanel(new java.awt.GridLayout(1, 0, 4, 0));
+				linkRow.setLayout(new GridLayout(0, 1, 0, 2));
+				final JPanel buttons = new JPanel(new GridLayout(1, 0, 4, 0));
 				buttons.setOpaque(false);
 				while (linkRow.getComponentCount() > 0)
 				{
@@ -737,9 +756,7 @@ class PartyBox extends JPanel
 	private void askLink()
 	{
 		final String p = (String) JOptionPane.showInputDialog(this,
-			"The other group's passphrase (ask their leader to copy it for you).\n"
-				+ "Your whole group joins them; you share visuals but keep your own\n"
-				+ "leader, ready check, chat, voice link and god bonds.",
+			Txt.t("q6o"),
 			"Link groups", JOptionPane.PLAIN_MESSAGE, null, null, "");
 		if (p == null || p.trim().isEmpty())
 		{
@@ -747,7 +764,7 @@ class PartyBox extends JPanel
 		}
 		if (!party.linkTo(p))
 		{
-			JOptionPane.showMessageDialog(this, "That passphrase can't be used: letters, numbers and hyphens only.",
+			JOptionPane.showMessageDialog(this, Txt.t("q6p"),
 				"Link groups", JOptionPane.ERROR_MESSAGE);
 		}
 	}
@@ -796,7 +813,7 @@ class PartyBox extends JPanel
 		if (!party.join(in))
 		{
 			JOptionPane.showMessageDialog(this,
-				"A passphrase is letters, numbers and hyphens only.", "Join party", JOptionPane.ERROR_MESSAGE);
+				Txt.t("q6q"), "Join party", JOptionPane.ERROR_MESSAGE);
 		}
 	}
 
@@ -805,7 +822,7 @@ class PartyBox extends JPanel
 		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
 	}
 
-	private static JButton button(String label, String tip, java.awt.event.ActionListener a)
+	private static JButton button(String label, String tip, ActionListener a)
 	{
 		JButton b = new JButton(label);
 		b.setFont(FontManager.getRunescapeSmallFont());

@@ -18,6 +18,13 @@ import javax.inject.Inject;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
+import java.awt.AlphaComposite;
+import java.awt.Composite;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import net.runelite.api.Client;
+import net.runelite.client.ui.FontManager;
 
 /**
  * A row of square badges for the PKP effects that are currently running, each drawn with a symbol instead of
@@ -40,10 +47,23 @@ class EffectTimerOverlay extends Overlay
 {
 	private final BattleMagePlugin plugin;
 	private final Appearance look;
+	private final PopupIcons icons;
+	private final Client client;
+	/** When badges were last drawn: the bounds below only mean something while they still are. */
+	private volatile long badgesDrawnMs;
+
+	/** Where the badges are on screen right now, or null while none are showing. */
+	Rectangle shownBounds()
+	{
+		final Rectangle b = getBounds();
+		return System.currentTimeMillis() - badgesDrawnMs < 250L && b != null && b.width > 0 ? new Rectangle(b) : null;
+	}
 
 	@Inject
-	EffectTimerOverlay(BattleMagePlugin plugin, Appearance look)
+	EffectTimerOverlay(BattleMagePlugin plugin, Appearance look, PopupIcons icons, Client client)
 	{
+		this.client = client;
+		this.icons = icons;
 		this.plugin = plugin;
 		this.look = look;
 		setPosition(OverlayPosition.BOTTOM_LEFT);
@@ -55,9 +75,9 @@ class EffectTimerOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D g)
 	{
-		// with effect particles on but no X-Ray aura to send them off, the positive effects fall back
-		// to their badges
-		final boolean fallback = !look.showEffectTimers() && look.effectParticles() && look.shownAura() != AuraMode.XRAY;
+		// with effect particles on, the positive effects keep their badges too - on the X-Ray aura (with
+		// the in-game style) as much as without it - so a saved charge always has a badge to show over
+		final boolean fallback = !look.showEffectTimers() && look.effectParticles();
 		if (!look.showEffectTimers() && !fallback)
 		{
 			return null;
@@ -65,7 +85,7 @@ class EffectTimerOverlay extends Overlay
 		List<BattleMagePlugin.ActiveEffect> fx = plugin.activeEffects();
 		if (fallback)
 		{
-			fx = new java.util.ArrayList<>(fx);
+			fx = new ArrayList<>(fx);
 			fx.removeIf(e -> e.kind == BattleMagePlugin.EffectKind.DRUNK);
 		}
 		if (fx.isEmpty())
@@ -101,13 +121,18 @@ class EffectTimerOverlay extends Overlay
 			x += size + gap;
 		}
 
+		badgesDrawnMs = System.currentTimeMillis();
 		return new Dimension(fx.size() * size + (fx.size() - 1) * gap, size);
 	}
 
 	/** "CHARGE SAVED" floating up above a prevention sticker just after a charge was kept. */
 	private void drawChargeSaved(Graphics2D g, BattleMagePlugin.ActiveEffect e, int size)
 	{
-		final long at = plugin.chargeSavedAt(e.kind);
+		// the newer of the two: "CHARGE SAVED" (Bloodlust kept it) or "-1" (one was used up)
+		final long savedAt = plugin.chargeSavedAt(e.kind);
+		final long usedAt = plugin.chargeUsedAt(e.kind);
+		final boolean used = usedAt > savedAt;
+		final long at = used ? usedAt : savedAt;
 		final long age = System.currentTimeMillis() - at;
 		if (at <= 0 || age > BattleMagePlugin.CHARGE_SAVED_MS)
 		{
@@ -115,11 +140,28 @@ class EffectTimerOverlay extends Overlay
 		}
 		final double t = age / (double) BattleMagePlugin.CHARGE_SAVED_MS;
 		final int alpha = clamp((int) Math.round(255 * (1 - t * t)));
-		g.setFont(net.runelite.client.ui.FontManager.getRunescapeSmallFont());
-		final String text = "CHARGE SAVED";
-		final java.awt.FontMetrics fm = g.getFontMetrics();
-		final int tx = (size - fm.stringWidth(text)) / 2;
-		final int ty = -4 - (int) Math.round(10 * t);
+		g.setFont(used ? FontManager.getRunescapeBoldFont()
+			: FontManager.getRunescapeSmallFont());
+		final String text = used ? "-1" : "CHARGE SAVED";
+		final FontMetrics fm = g.getFontMetrics();
+		// only Zamorak's Bloodlust keeps a charge, so its symbol rides beside those words
+		final BufferedImage icon = used ? null : icons.icon(
+			BattleMagePlugin.PopupSrc.god(Faction.ZAMORAK), fm.getAscent() + 3);
+		final int iw = icon != null ? icon.getWidth() + 2 : 0;
+		int tx = (size - fm.stringWidth(text) - iw) / 2;
+		// away from the nearer screen edge: up from a badge in the lower half, down from one in the upper
+		final double badgeMid = g.getTransform().getTranslateY() + size * g.getTransform().getScaleY() / 2.0;
+		final boolean down = badgeMid < client.getCanvasHeight() / 2.0;
+		final int drift = (int) Math.round(10 * t);
+		final int ty = down ? size + fm.getAscent() + 4 + drift : -4 - drift;
+		if (icon != null)
+		{
+			final Composite was = g.getComposite();
+			g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha / 255f));
+			g.drawImage(icon, tx, ty - fm.getAscent() - 1, null);
+			g.setComposite(was);
+			tx += iw;
+		}
 		g.setColor(new Color(0, 0, 0, alpha));
 		g.drawString(text, tx + 1, ty + 1);
 		final Color c = e.color;

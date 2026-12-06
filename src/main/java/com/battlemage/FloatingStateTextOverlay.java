@@ -16,6 +16,7 @@ import net.runelite.api.Player;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.api.Point;
 
 /**
  * The in-game style's rising state words: as Depletion, Overload or Critical Overload starts, its name
@@ -70,8 +71,8 @@ class FloatingStateTextOverlay extends Overlay
 		final long now = System.currentTimeMillis();
 		final long life = Math.max(1, look.floatTextSeconds()) * 1000L;
 		noteStates(now, life);
-		// the in-game style's (alongside the orb's rim): the HUD style names states on the bar instead
-		if (!look.floatTextEnabled() || !look.inGameStyle())
+		// over your character in every PKP style and with every aura
+		if (!look.floatTextEnabled())
 		{
 			words.clear();
 			return null;
@@ -87,7 +88,7 @@ class FloatingStateTextOverlay extends Overlay
 		{
 			return null;
 		}
-		final net.runelite.api.Point head = me.getCanvasTextLocation(g, "", me.getLogicalHeight() + 20);
+		final Point head = me.getCanvasTextLocation(g, "", me.getLogicalHeight() + 20);
 		if (head == null)
 		{
 			return null;

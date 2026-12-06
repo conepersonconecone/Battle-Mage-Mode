@@ -17,6 +17,13 @@ public class BattleMagePartyBlessing extends PartyMemberMessage
 	 * also healed has their overload and depletion cleared.
 	 */
 	static final int MIX = 3;
+	/** Never sent: how a MIX is handed on when the drinker wore the Bearhead (they can be seen to). */
+	static final int MIX_BEAR = 4;
+	/**
+	 * A follower of Zamorak's Chain Fury just went off (sent to the whole party, target 0): every other
+	 * follower of Zamorak in the group has 2 seconds taken off their own Chain Fury cooldown.
+	 */
+	static final int FURY = 5;
 
 	/** Which spell. */
 	int k;

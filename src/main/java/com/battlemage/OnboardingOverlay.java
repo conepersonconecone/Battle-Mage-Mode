@@ -22,6 +22,12 @@ import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.ui.overlay.OverlayPriority;
+import java.util.Arrays;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.runelite.api.Point;
+import net.runelite.client.ui.overlay.tooltip.Tooltip;
+import net.runelite.client.ui.overlay.tooltip.TooltipManager;
 
 /**
  * The oath flow: a compact pop-up over the game view.
@@ -69,11 +75,11 @@ public class OnboardingOverlay extends Overlay
 	private static final String KEY_TIP_SHOWN = "sidePanelTipShown";
 	private static final String TIP_TITLE = "Your oath is sworn";
 	private static final String[] TIP_COPY = {
-		"Open the Battle-Mage Mode side panel to read the rulebook, which explains how this game mode works.",
+		Txt.t("q5j"),
 		"",
-		"To change factions, denounce yours in the side panel, then ring the Cowbell Amulet in front of the Wise Old Man again.",
+		Txt.t("q5k"),
 		"",
-		"Questions? Right-click the Wise Old Man and choose BMM.",
+		Txt.t("q5l"),
 	};
 
 	private enum Screen
@@ -86,7 +92,7 @@ public class OnboardingOverlay extends Overlay
 	private final Rules rules;
 	private final MouseManager mouseManager;
 	private final ConfigManager configManager;
-	private final net.runelite.client.ui.overlay.tooltip.TooltipManager tooltipManager;
+	private final TooltipManager tooltipManager;
 
 	/** Fired when the flow finishes - the plugin starts the PKP bar's reveal. */
 	private Runnable onComplete = () ->
@@ -124,7 +130,7 @@ public class OnboardingOverlay extends Overlay
 	@Inject
 	private OnboardingOverlay(Client client, Oath oath, Rules rules, MouseManager mouseManager,
 		ConfigManager configManager, CombatGate gate,
-		net.runelite.client.ui.overlay.tooltip.TooltipManager tooltipManager)
+		TooltipManager tooltipManager)
 	{
 		this.tooltipManager = tooltipManager;
 		this.client = client;
@@ -166,7 +172,7 @@ public class OnboardingOverlay extends Overlay
 			String colour = null;
 			int used = 0;
 			// split into tags and words, keeping the spaces with the words
-			final java.util.regex.Matcher m = java.util.regex.Pattern.compile("<[^>]*>|[^<\\s]+|\\s+").matcher(lines[li]);
+			final Matcher m = Pattern.compile("<[^>]*>|[^<\\s]+|\\s+").matcher(lines[li]);
 			boolean pendingSpace = false;
 			while (m.find())
 			{
@@ -360,7 +366,7 @@ public class OnboardingOverlay extends Overlay
 		{
 			renderGods(g, view);
 			// hover a god: what they bring a group (their Bond and Pact) - at the Wise Old Man only
-			final net.runelite.api.Point mouse = client.getMouseCanvasPosition();
+			final Point mouse = client.getMouseCanvasPosition();
 			if (mouse != null && hoverTips)
 			{
 				for (Map.Entry<Faction, Rectangle> e : factionHits.entrySet())
@@ -369,12 +375,12 @@ public class OnboardingOverlay extends Overlay
 					// the Dwarf Multicannon window, for a god whose followers have one (Zaros)
 					if (tip != null && rules.enforceCannonLevel() && rules.cannonWindowFor(e.getKey()))
 					{
-						tip += "</br><col=ff9f40>Dwarf Multicannon: can only be set up while your Ranged is under "
+						tip += Txt.t("q5m")
 							+ rules.cannonMaxRangedLevel(e.getKey()) + ".</col>";
 					}
 					if (tip != null && e.getValue().contains(mouse.getX(), mouse.getY()))
 					{
-						tooltipManager.add(new net.runelite.client.ui.overlay.tooltip.Tooltip(wrapTip(tip, TIP_WRAP)));
+						tooltipManager.add(new Tooltip(wrapTip(tip, TIP_WRAP)));
 						break;
 					}
 				}
@@ -450,7 +456,7 @@ public class OnboardingOverlay extends Overlay
 		lockHit = new Rectangle(left, y, innerW, BTN_H);
 		boolean ready = selected != null;
 		drawButton(g, lockHit,
-			ready ? "Lock-in " + rules.lore(selected).epithet : "Choose Your Alignment",
+			ready ? "Lock-in " + rules.lore(selected).epithet : Txt.t("q5n"),
 			ready ? selected.getPrimary() : null, ready);
 	}
 
@@ -473,7 +479,7 @@ public class OnboardingOverlay extends Overlay
 		int bodyH = Briefing.height(g, shown, innerW);
 		while (bodyH > bodyBudget && shown.length > 1)
 		{
-			shown = java.util.Arrays.copyOf(shown, shown.length - 1);
+			shown = Arrays.copyOf(shown, shown.length - 1);
 			bodyH = Briefing.height(g, shown, innerW);
 		}
 		int panelH = chrome + bodyH;

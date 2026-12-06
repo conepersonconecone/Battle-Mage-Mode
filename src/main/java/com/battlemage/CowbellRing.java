@@ -26,6 +26,8 @@ import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.party.PartyMember;
 import net.runelite.client.party.PartyService;
 import net.runelite.client.util.Text;
+import java.util.EnumMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Ringing the Cowbell amulet, seen.
@@ -49,7 +51,7 @@ class CowbellRing
 	/** The Dance emote. */
 	private static final int DANCE_ANIM = 866;
 	/** Each god's wizard, whose model is borrowed: Saradomin wizard, Zamorak wizard, Brassican Mage, Ancient Wizard. */
-	private static final java.util.Map<Faction, Integer> WIZARDS = new java.util.EnumMap<>(Faction.class);
+	private static final Map<Faction, Integer> WIZARDS = new EnumMap<>(Faction.class);
 
 	static
 	{
@@ -64,7 +66,7 @@ class CowbellRing
 	private static final long RING_GAP_MS = 3_000L;
 	/** Their wizard only appears this close to them (tiles). */
 	private static final int SUMMON_NEAR = 10;
-	private final Map<Long, Long> lastRingHeard = new java.util.concurrent.ConcurrentHashMap<>();
+	private final Map<Long, Long> lastRingHeard = new ConcurrentHashMap<>();
 	/** How long he dances before vanishing. */
 	private static final long DANCE_MS = 10_000L;
 	/** The real Wise Old Man this close (in tiles) means no summoning: he's already here. */
@@ -79,7 +81,7 @@ class CowbellRing
 	/** One summoned wizard per ringer (you are ""), so ringing again moves them. */
 	private final Map<String, Summon> summons = new HashMap<>();
 	/** Each wizard's model, built the first time it's needed. */
-	private final java.util.Map<Integer, Model> models = new HashMap<>();
+	private final Map<Integer, Model> models = new HashMap<>();
 
 	private static final class Summon
 	{

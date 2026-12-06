@@ -206,7 +206,7 @@ class CombatNoticeOverlay extends Overlay
 		}
 		g.setFont(small);
 		FontMetrics sm = g.getFontMetrics();
-		String tickLabel = "Don't remind me again";
+		String tickLabel = Txt.t("q4v");
 		int tickRowW = TICK + 5 + sm.stringWidth(tickLabel);
 
 		int boxW = Math.max(Math.max(textW, OK_W), withCheckbox ? tickRowW : 0) + PAD * 2;

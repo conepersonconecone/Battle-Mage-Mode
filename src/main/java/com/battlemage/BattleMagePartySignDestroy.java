@@ -1,6 +1,7 @@
 package com.battlemage;
 
 import net.runelite.client.party.messages.PartyMemberMessage;
+import net.runelite.api.coords.WorldPoint;
 
 /**
  * A party member destroyed their own death signpost: teammates crumble it too.
@@ -18,7 +19,7 @@ public class BattleMagePartySignDestroy extends PartyMemberMessage
 	{
 	}
 
-	BattleMagePartySignDestroy(net.runelite.api.coords.WorldPoint at)
+	BattleMagePartySignDestroy(WorldPoint at)
 	{
 		this.x = at.getX();
 		this.y = at.getY();
