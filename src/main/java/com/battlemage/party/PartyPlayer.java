@@ -37,6 +37,9 @@ import net.runelite.api.gameval.ItemID;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemVariationMapping;
 import net.runelite.client.party.PartyMember;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 
 /**
  * Everything the party panel shows about one party member, apart from their Battle Mage state.
@@ -48,19 +51,19 @@ import net.runelite.client.party.PartyMember;
  */
 public final class PartyPlayer
 {
-	public static final Set<Integer> RUNE_POUCH_IDS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
-		java.util.Arrays.asList(ItemID.BH_RUNE_POUCH, ItemID.BH_RUNE_POUCH_TROUVER, ItemID.DIVINE_RUNE_POUCH,
+	public static final Set<Integer> RUNE_POUCH_IDS = Collections.unmodifiableSet(new HashSet<>(
+		Arrays.asList(ItemID.BH_RUNE_POUCH, ItemID.BH_RUNE_POUCH_TROUVER, ItemID.DIVINE_RUNE_POUCH,
 			ItemID.DIVINE_RUNE_POUCH_TROUVER)));
 	public static final Set<Integer> QUIVER_IDS = quiverIds();
 
 	private static Set<Integer> quiverIds()
 	{
-		final Set<Integer> ids = new java.util.HashSet<>();
+		final Set<Integer> ids = new HashSet<>();
 		for (int base : new int[]{ItemID.DIZANAS_QUIVER_CHARGED, ItemID.DIZANAS_QUIVER_INFINITE, ItemID.SKILLCAPE_MAX_DIZANAS})
 		{
 			ids.addAll(ItemVariationMapping.getVariations(ItemVariationMapping.map(base)));
 		}
-		return java.util.Collections.unmodifiableSet(ids);
+		return Collections.unmodifiableSet(ids);
 	}
 
 	private PartyMember member;

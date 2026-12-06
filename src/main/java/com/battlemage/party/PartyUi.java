@@ -1,6 +1,7 @@
 package com.battlemage.party;
 
 import java.awt.Color;
+import javax.swing.Icon;
 
 /** Shared sizes and colours for the party views inside the Battle Mage side panel. */
 public final class PartyUi
@@ -25,14 +26,14 @@ public final class PartyUi
 		public final Color color;
 		public final String tooltip;
 		/** A small picture before the word (a group rank's), or null. */
-		public final javax.swing.Icon icon;
+		public final Icon icon;
 
 		public Chip(String text, Color color, String tooltip)
 		{
 			this(text, color, tooltip, null);
 		}
 
-		public Chip(String text, Color color, String tooltip, javax.swing.Icon icon)
+		public Chip(String text, Color color, String tooltip, Icon icon)
 		{
 			this.text = text;
 			this.color = color;

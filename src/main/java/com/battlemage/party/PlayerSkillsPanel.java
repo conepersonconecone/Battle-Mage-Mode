@@ -62,13 +62,16 @@ import static net.runelite.api.Skill.SMITHING;
 import static net.runelite.api.Skill.STRENGTH;
 import static net.runelite.api.Skill.THIEVING;
 import static net.runelite.api.Skill.WOODCUTTING;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumMap;
 
 public class PlayerSkillsPanel extends JPanel
 {
 	/**
 	 * Skills ordered in the way they should be displayed in the panel.
 	 */
-	private static final List<Skill> SKILLS = java.util.Arrays.asList(
+	private static final List<Skill> SKILLS = Arrays.asList(
 			ATTACK, HITPOINTS, MINING,
 			STRENGTH, AGILITY, SMITHING,
 			DEFENCE, HERBLORE, FISHING,
@@ -83,7 +86,7 @@ public class PlayerSkillsPanel extends JPanel
 
 	static
 	{
-		final Map<Skill, Integer> map = new java.util.EnumMap<>(Skill.class);
+		final Map<Skill, Integer> map = new EnumMap<>(Skill.class);
 		map.put(Skill.ATTACK, SpriteID.Staticons.ATTACK);
 		map.put(Skill.STRENGTH, SpriteID.Staticons.STRENGTH);
 		map.put(Skill.DEFENCE, SpriteID.Staticons.DEFENCE);
@@ -108,7 +111,7 @@ public class PlayerSkillsPanel extends JPanel
 		map.put(Skill.CONSTRUCTION, SpriteID.Staticons2.CONSTRUCTION);
 		map.put(Skill.HUNTER, SpriteID.Staticons2.HUNTER);
 		map.put(Skill.SAILING, SpriteID.Staticons2.SAILING);
-		SPRITE_MAP = java.util.Collections.unmodifiableMap(map);
+		SPRITE_MAP = Collections.unmodifiableMap(map);
 	}
 
 	protected static final Dimension PANEL_SIZE = new Dimension(PartyUi.WIDTH, 296);

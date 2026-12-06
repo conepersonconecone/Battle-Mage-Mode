@@ -49,6 +49,18 @@ import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.util.ImageUtil;
+import java.awt.Cursor;
+import java.awt.FlowLayout;
+import java.awt.Point;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Consumer;
+import javax.swing.Popup;
+import javax.swing.PopupFactory;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.LineBorder;
 
 /**
  * The always-visible top of a party member's panel: avatar, name and combat level, world, spellbook,
@@ -72,8 +84,8 @@ public class PlayerBanner extends JPanel
 	private final JLabel spellbookIcon = new JLabel();
 	private final JLabel factionIcon = new JLabel();
 	/** The member's PKP states, as chips under the stats (hidden when there are none). */
-	private final JPanel chips = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 3, 2));
-	private java.util.List<PartyUi.Chip> shownChips = java.util.Collections.emptyList();
+	private final JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
+	private List<PartyUi.Chip> shownChips = Collections.emptyList();
 
 	private final ImageIcon expandIconUp;
 	private final ImageIcon expandIconDown;
@@ -135,14 +147,14 @@ public class PlayerBanner extends JPanel
 	 * Makes the picture square clickable (your own banner): {@code action} gets the click so it can
 	 * offer to choose or remove your party picture.
 	 */
-	public void setAvatarAction(final java.util.function.Consumer<java.awt.event.MouseEvent> action)
+	public void setAvatarAction(final Consumer<MouseEvent> action)
 	{
-		iconLabel.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+		iconLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		iconLabel.setToolTipText("Click to choose your party picture");
-		iconLabel.addMouseListener(new java.awt.event.MouseAdapter()
+		iconLabel.addMouseListener(new MouseAdapter()
 		{
 			@Override
-			public void mousePressed(java.awt.event.MouseEvent e)
+			public void mousePressed(MouseEvent e)
 			{
 				action.accept(e);
 			}
@@ -222,7 +234,7 @@ public class PlayerBanner extends JPanel
 		final JPanel bottomRow = new JPanel(new BorderLayout());
 		bottomRow.setOpaque(false);
 		bottomRow.add(worldLabel, BorderLayout.WEST);
-		final JPanel icons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 3, 0));
+		final JPanel icons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
 		icons.setOpaque(false);
 		icons.add(factionIcon);
 		icons.add(spellbookIcon);
@@ -257,27 +269,27 @@ public class PlayerBanner extends JPanel
 
 	/** How big a picture shows while the mouse rests on its square. */
 	private static final int PREVIEW_SIZE = 128;
-	private javax.swing.Popup preview;
+	private Popup preview;
 
 	/** Hovering a picture shows it bigger, beside the side panel. */
 	private void installHoverPreview()
 	{
-		iconLabel.addMouseListener(new java.awt.event.MouseAdapter()
+		iconLabel.addMouseListener(new MouseAdapter()
 		{
 			@Override
-			public void mouseEntered(java.awt.event.MouseEvent e)
+			public void mouseEntered(MouseEvent e)
 			{
 				showPreview();
 			}
 
 			@Override
-			public void mouseExited(java.awt.event.MouseEvent e)
+			public void mouseExited(MouseEvent e)
 			{
 				hidePreview();
 			}
 
 			@Override
-			public void mousePressed(java.awt.event.MouseEvent e)
+			public void mousePressed(MouseEvent e)
 			{
 				hidePreview();
 			}
@@ -297,7 +309,7 @@ public class PlayerBanner extends JPanel
 		label.setOpaque(true);
 		label.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		label.setBorder(new MatteBorder(2, 2, 2, 2, PartyUi.FRAME));
-		final java.awt.Point at = iconLabel.getLocationOnScreen();
+		final Point at = iconLabel.getLocationOnScreen();
 		final Dimension size = label.getPreferredSize();
 		// to the left of the side panel, level with the square; to the right if that would leave the screen
 		int x = at.x - size.width - 8;
@@ -306,7 +318,7 @@ public class PlayerBanner extends JPanel
 			x = at.x + iconLabel.getWidth() + 8;
 		}
 		final int y = Math.max(0, at.y + iconLabel.getHeight() / 2 - size.height / 2);
-		preview = javax.swing.PopupFactory.getSharedInstance().getPopup(iconLabel, label, x, y);
+		preview = PopupFactory.getSharedInstance().getPopup(iconLabel, label, x, y);
 		preview.show();
 	}
 
@@ -349,7 +361,7 @@ public class PlayerBanner extends JPanel
 	}
 
 	/** The member's PKP states as chips under the stats; an empty list hides the row. */
-	public void setChips(final java.util.List<PartyUi.Chip> list)
+	public void setChips(final List<PartyUi.Chip> list)
 	{
 		if (sameChips(list, shownChips))
 		{
@@ -368,8 +380,8 @@ public class PlayerBanner extends JPanel
 			l.setFont(FontManager.getRunescapeSmallFont());
 			l.setForeground(chip.color);
 			l.setToolTipText(chip.tooltip);
-			l.setBorder(new javax.swing.border.CompoundBorder(
-				new javax.swing.border.LineBorder(chip.color, 1, true), new EmptyBorder(0, 3, 0, 3)));
+			l.setBorder(new CompoundBorder(
+				new LineBorder(chip.color, 1, true), new EmptyBorder(0, 3, 0, 3)));
 			chips.add(l);
 		}
 		chips.setVisible(!list.isEmpty());
@@ -377,7 +389,7 @@ public class PlayerBanner extends JPanel
 		repaint();
 	}
 
-	private static boolean sameChips(java.util.List<PartyUi.Chip> a, java.util.List<PartyUi.Chip> b)
+	private static boolean sameChips(List<PartyUi.Chip> a, List<PartyUi.Chip> b)
 	{
 		if (a.size() != b.size())
 		{

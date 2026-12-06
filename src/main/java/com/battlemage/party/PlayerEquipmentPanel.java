@@ -44,6 +44,8 @@ import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.util.AsyncBufferedImage;
 import net.runelite.client.util.ImageUtil;
+import java.util.Collections;
+import java.util.EnumMap;
 
 public class PlayerEquipmentPanel extends JPanel
 {
@@ -51,7 +53,7 @@ public class PlayerEquipmentPanel extends JPanel
 
 	static
 	{
-		final Map<EquipmentInventorySlot, Integer> sprites = new java.util.EnumMap<>(EquipmentInventorySlot.class);
+		final Map<EquipmentInventorySlot, Integer> sprites = new EnumMap<>(EquipmentInventorySlot.class);
 		sprites.put(EquipmentInventorySlot.HEAD, SpriteID.EQUIPMENT_SLOT_HEAD);
 		sprites.put(EquipmentInventorySlot.CAPE, SpriteID.EQUIPMENT_SLOT_CAPE);
 		sprites.put(EquipmentInventorySlot.AMULET, SpriteID.EQUIPMENT_SLOT_NECK);
@@ -64,7 +66,7 @@ public class PlayerEquipmentPanel extends JPanel
 		sprites.put(EquipmentInventorySlot.BOOTS, SpriteID.EQUIPMENT_SLOT_FEET);
 		sprites.put(EquipmentInventorySlot.AMMO, SpriteID.EQUIPMENT_SLOT_AMMUNITION);
 
-		EQUIPMENT_SLOT_SPRITE_MAP = java.util.Collections.unmodifiableMap(sprites);
+		EQUIPMENT_SLOT_SPRITE_MAP = Collections.unmodifiableMap(sprites);
 	}
 
 	private static final BufferedImage PANEL_BACKGROUND = ImageUtil.loadImageResource(PlayerEquipmentPanel.class, "equipment-bars.png");
