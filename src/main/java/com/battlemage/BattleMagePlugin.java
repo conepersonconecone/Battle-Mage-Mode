@@ -7573,7 +7573,7 @@ public class BattleMagePlugin extends Plugin
 	/** One tooltip line with the blue "PKP" tag in front. */
 	private static void pk(List<String> lines, String text)
 	{
-		pk(lines, text);
+		lines.add(Txt.t("q2j") + text);
 	}
 
 	/** A spell-chance entry's lines: its cost cuts ({@code offWhen} after each), then its free casts. */
