@@ -1,25 +1,15 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Graphics2D;
-import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.util.ArrayList;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.awt.geom.*;
+import java.util.*;
 import java.util.List;
 import javax.inject.Inject;
-import net.runelite.api.Client;
-import net.runelite.api.widgets.Widget;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
-import java.awt.Stroke;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Path2D;
-import java.util.Random;
-import net.runelite.api.Player;
+import net.runelite.api.*;
 import net.runelite.api.Point;
+import net.runelite.api.widgets.Widget;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * Inventory restriction visuals.
@@ -153,7 +143,7 @@ class OffLimitItemOverlay extends Overlay
 			int cy = b.y + 6 + r.nextInt(Math.max(1, b.height - 12));
 			int a = (int) Math.round(255 * life);
 			g.setStroke(new BasicStroke(1.4f));
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.min(255, a)));
+			g.setColor(ColorUtil.colorWithAlpha(c, Math.min(255, a)));
 			g.drawLine((int) (cx - size), cy, (int) (cx + size), cy);
 			g.drawLine(cx, (int) (cy - size), cx, (int) (cy + size));
 			g.setColor(new Color(255, 255, 255, Math.min(255, a)));
@@ -231,10 +221,10 @@ class OffLimitItemOverlay extends Overlay
 			}
 			int a = (int) Math.round(255 * Math.min(1.0, life * 1.6));
 			g.setStroke(new BasicStroke(7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.min(255, a / 3)));
+			g.setColor(ColorUtil.colorWithAlpha(c, Math.min(255, a / 3)));
 			g.draw(path);
 			g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.min(255, a)));
+			g.setColor(ColorUtil.colorWithAlpha(c, Math.min(255, a)));
 			g.draw(path);
 			g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.setColor(new Color(255, 255, 255, Math.min(255, a)));
@@ -252,9 +242,7 @@ class OffLimitItemOverlay extends Overlay
 			double px = ex + Math.cos(ang) * speed * t;
 			double py = ey + Math.sin(ang) * speed * t + 260 * t * t;
 			double d = 1.5 + 2.5 * life;
-			g.setColor(new Color(
-				k % 3 == 0 ? 255 : c.getRed(), k % 3 == 0 ? 255 : c.getGreen(), k % 3 == 0 ? 255 : c.getBlue(),
-				Math.max(0, Math.min(255, (int) Math.round(255 * life)))));
+			g.setColor(new Color(k % 3 == 0 ? 255 : c.getRed(), k % 3 == 0 ? 255 : c.getGreen(), k % 3 == 0 ? 255 : c.getBlue(), Math.max(0, Math.min(255, (int) Math.round(255 * life)))));
 			g.fill(new Ellipse2D.Double(px - d / 2, py - d / 2, d, d));
 		}
 		g.setStroke(old);
@@ -323,13 +311,13 @@ class OffLimitItemOverlay extends Overlay
 		int fh = (int) Math.round((h - 2) * f);
 		if (fh > 0)
 		{
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), f >= 1 ? 255 : 220));
+			g.setColor(ColorUtil.colorWithAlpha(c, f >= 1 ? 255 : 220));
 			g.fillRoundRect(x + 1, y + 1 + (h - 2 - fh), 2, fh, 2, 2);
 		}
 		if (f >= 1)
 		{
 			double blink = 0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 220.0);
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), (int) Math.round(60 + 120 * blink)));
+			g.setColor(ColorUtil.colorWithAlpha(c, (int) Math.round(60 + 120 * blink)));
 			g.setStroke(new BasicStroke(1.5f));
 			g.drawRoundRect(x - 1, y - 1, 6, h + 2, 4, 4);
 		}
@@ -443,7 +431,7 @@ class OffLimitItemOverlay extends Overlay
 		// semi-transparent fill as a pie wedge: the empty part sweeps counter-clockwise as a timer runs down
 		int startAngle = Math.round(90 + (1f - f) * 360f) % 360;
 		int arcAngle = Math.round(f * 360f);
-		g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), 90));
+		g.setColor(ColorUtil.colorWithAlpha(base, 90));
 		if (f >= 0.999f)
 		{
 			g.fillOval(x, y, d, d);
@@ -455,7 +443,7 @@ class OffLimitItemOverlay extends Overlay
 
 		// pulsing glow halo, matching the alert text colour
 		int glowA = Math.max(0, Math.min(255, (int) Math.round(45 + 95 * blink)));
-		g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), glowA));
+		g.setColor(ColorUtil.colorWithAlpha(base, glowA));
 		g.setStroke(new BasicStroke(5f));
 		g.drawOval(x - 2, y - 2, d + 4, d + 4);
 		g.setStroke(new BasicStroke(4f));
@@ -468,7 +456,7 @@ class OffLimitItemOverlay extends Overlay
 
 		// opaque outline + diagonal slash
 		g.setStroke(new BasicStroke(2.5f));
-		g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), 255));
+		g.setColor(ColorUtil.colorWithAlpha(base, 255));
 		g.drawOval(x, y, d, d);
 		g.drawLine((int) (cx - off), (int) (cy - off), (int) (cx + off), (int) (cy + off));
 	}
@@ -492,7 +480,7 @@ class OffLimitItemOverlay extends Overlay
 		double off = r * Math.cos(Math.toRadians(45));
 
 		// translucent wash inside the circle
-		g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), 70));
+		g.setColor(ColorUtil.colorWithAlpha(base, 70));
 		g.fillOval(x, y, d, d);
 
 		// dark backing for contrast
@@ -503,7 +491,7 @@ class OffLimitItemOverlay extends Overlay
 
 		// circle + diagonal slash
 		g.setStroke(new BasicStroke(2.5f));
-		g.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), 240));
+		g.setColor(ColorUtil.colorWithAlpha(base, 240));
 		g.drawOval(x, y, d, d);
 		g.drawLine((int) (cx - off), (int) (cy - off), (int) (cx + off), (int) (cy + off));
 	}

@@ -1,39 +1,16 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Graphics2D;
-import java.awt.Polygon;
-import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.awt.Shape;
-import java.awt.geom.Area;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import net.runelite.api.Client;
-import net.runelite.api.GameState;
-import net.runelite.api.Perspective;
-import net.runelite.api.Player;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.awt.geom.*;
+import java.util.*;
+import java.util.List;
+import javax.inject.*;
+import net.runelite.api.*;
 import net.runelite.api.Point;
 import net.runelite.api.coords.LocalPoint;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
-import net.runelite.client.ui.overlay.OverlayPriority;
+import net.runelite.client.ui.overlay.*;
 import net.runelite.client.util.Text;
-import java.awt.AlphaComposite;
-import java.awt.Composite;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
-import java.awt.geom.Path2D;
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * The X-Ray aura: a glowing ring on the ground under your character, in your god's colour. It is
@@ -1087,6 +1064,6 @@ class FactionAuraOverlay extends Overlay
 
 	private static Color alpha(Color c, int a)
 	{
-		return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, a)));
+		return ColorUtil.colorWithAlpha(c, Math.max(0, Math.min(255, a)));
 	}
 }

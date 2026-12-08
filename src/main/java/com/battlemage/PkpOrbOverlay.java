@@ -1,26 +1,13 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.awt.Shape;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.GeneralPath;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import net.runelite.api.Client;
-import net.runelite.api.MenuAction;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.awt.geom.*;
+import javax.inject.*;
+import net.runelite.api.*;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * The in-game style's small PKP readout, made like the game's own minimap orbs: your PKP as a number
@@ -164,7 +151,7 @@ class PkpOrbOverlay extends Overlay
 		if (fh > 0)
 		{
 			final Color c = negative ? new Color(150, 150, 150) : fill;
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 200));
+			g.setColor(ColorUtil.colorWithAlpha(c, 200));
 			g.fillRect(ox, y + ORB - fh, ORB, fh);
 		}
 		// poisoned: green water sloshing in the bottom of the orb, as in the bar
@@ -193,10 +180,10 @@ class PkpOrbOverlay extends Overlay
 			final boolean critical = state.equals(look.criticalColor()) && isCritical();
 			final double beat = 0.5 + 0.5 * Math.sin(System.currentTimeMillis() / (critical ? 110.0 : 260.0));
 			g.setStroke(new BasicStroke(5f));
-			g.setColor(new Color(state.getRed(), state.getGreen(), state.getBlue(), (int) (40 + 60 * beat)));
+			g.setColor(ColorUtil.colorWithAlpha(state, (int) (40 + 60 * beat)));
 			g.draw(new Ellipse2D.Double(ox - 1, y - 1, ORB + 2, ORB + 2));
 			g.setStroke(new BasicStroke(2.4f));
-			g.setColor(new Color(state.getRed(), state.getGreen(), state.getBlue(), (int) (170 + 85 * beat)));
+			g.setColor(ColorUtil.colorWithAlpha(state, (int) (170 + 85 * beat)));
 			g.draw(well);
 		}
 		if (over)
@@ -204,7 +191,7 @@ class PkpOrbOverlay extends Overlay
 			final double beat = 0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 220.0);
 			final Color oc = look.overchargeColor();
 			g.setStroke(new BasicStroke(2.4f));
-			g.setColor(new Color(oc.getRed(), oc.getGreen(), oc.getBlue(), (int) (140 + 110 * beat)));
+			g.setColor(ColorUtil.colorWithAlpha(oc, (int) (140 + 110 * beat)));
 			g.draw(new Ellipse2D.Double(ox - 1.5, y - 1.5, ORB + 3, ORB + 3));
 		}
 	}

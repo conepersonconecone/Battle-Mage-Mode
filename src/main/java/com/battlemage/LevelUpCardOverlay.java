@@ -1,23 +1,12 @@
 package com.battlemage;
 
-import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Composite;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.GradientPaint;
-import java.awt.Graphics2D;
-import java.awt.Paint;
-import java.awt.RenderingHints;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 import java.util.List;
 import javax.inject.Inject;
 import net.runelite.api.Client;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * EarthBound-style level-up cards. Mirrors the PSI cast cards (slide in, dwell, dissolve) but enters from the
@@ -114,18 +103,18 @@ class LevelUpCardOverlay extends Overlay
 		// skill-coloured wash so the card takes on the skill's vibe
 		Paint oldPaint = g.getPaint();
 		g.setPaint(new GradientPaint(
-			x, y, new Color(col.getRed(), col.getGreen(), col.getBlue(), 30),
-			x + cardW, y, new Color(col.getRed(), col.getGreen(), col.getBlue(), 110)));
+			x, y, ColorUtil.colorWithAlpha(col, 30),
+			x + cardW, y, ColorUtil.colorWithAlpha(col, 110)));
 		g.fill(box);
 		g.setPaint(oldPaint);
 
 		// soft pulsing glow + border in the skill colour
 		double blink = 0.6 + 0.4 * Math.sin(now / 200.0);
 		int glowA = Math.max(0, Math.min(255, (int) Math.round(70 * blink)));
-		g.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(), glowA));
+		g.setColor(ColorUtil.colorWithAlpha(col, glowA));
 		g.setStroke(new BasicStroke(4f));
 		g.draw(new RoundRectangle2D.Float(x - 1, y - 1, cardW + 2, CARD_H + 2, 13, 13));
-		g.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(), 240));
+		g.setColor(ColorUtil.colorWithAlpha(col, 240));
 		g.setStroke(new BasicStroke(2f));
 		g.draw(box);
 

@@ -1,23 +1,14 @@
 package com.battlemage;
 
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.Rectangle;
-import java.awt.RenderingHints;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.util.*;
 import java.util.List;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
-import java.awt.AlphaComposite;
-import java.awt.Composite;
-import java.awt.image.BufferedImage;
-import java.util.ArrayList;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * Floats +/- PKP change notifications upward just above the Report button box. Newer changes appear at the
@@ -288,7 +279,7 @@ class PkpPopupOverlay extends Overlay
 		g.setColor(new Color(0, 0, 0, (int) (l.alpha * 0.8)));
 		g.drawString(l.text, x + 1, y + 1);
 		g.drawString(l.text, x - 1, y + 1);
-		g.setColor(new Color(l.color.getRed(), l.color.getGreen(), l.color.getBlue(), l.alpha));
+		g.setColor(ColorUtil.colorWithAlpha(l.color, l.alpha));
 		g.drawString(l.text, x, y);
 	}
 

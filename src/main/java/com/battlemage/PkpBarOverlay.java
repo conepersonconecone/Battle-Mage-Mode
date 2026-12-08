@@ -1,27 +1,13 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Composite;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.Shape;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.GeneralPath;
-import java.awt.geom.RoundRectangle2D;
-import javax.inject.Inject;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
-import java.awt.Rectangle;
-import java.awt.Stroke;
-import java.awt.geom.Point2D;
-import java.util.ArrayList;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.awt.geom.*;
+import java.util.*;
 import java.util.List;
-import java.util.Random;
+import javax.inject.Inject;
 import net.runelite.api.MenuAction;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * The horizontal PKP bar. A normal movable overlay - drag it so it sits just above the chat box.
@@ -136,7 +122,7 @@ class PkpBarOverlay extends Overlay
 			g.drawLine(x0, cy, x1, cy);
 			g.drawLine(cx, y0, cx, y1);
 			// a coloured halo, then a white core
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), clamp(a / 2)));
+			g.setColor(ColorUtil.colorWithAlpha(c, clamp(a / 2)));
 			g.fillOval(cx - 3, cy - 3, 6, 6);
 			g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.setColor(new Color(255, 255, 255, a));
@@ -236,7 +222,7 @@ class PkpBarOverlay extends Overlay
 					{
 						continue;
 					}
-					g.setColor(new Color(sc.getRed(), sc.getGreen(), sc.getBlue(), a));
+					g.setColor(ColorUtil.colorWithAlpha(sc, a));
 					g.fillRect((int) Math.round(bandX) + dx, pad, 1, innerH);
 				}
 				g.setClip(oldClip);
@@ -261,12 +247,11 @@ class PkpBarOverlay extends Overlay
 		for (int i = glow; i >= 1; i--)
 		{
 			int a = clamp((int) Math.round(45.0 * pulse * (glow - i + 1) / glow));
-			g.setColor(new Color(frame.getRed(), frame.getGreen(), frame.getBlue(), a));
+			g.setColor(ColorUtil.colorWithAlpha(frame, a));
 			g.setStroke(new BasicStroke(thick + i * 2f));
 			g.drawRoundRect(0, 0, w, h, 8, 8);
 		}
-		g.setColor(new Color(frame.getRed(), frame.getGreen(), frame.getBlue(),
-			clamp((int) Math.round(frame.getAlpha() * pulse))));
+		g.setColor(ColorUtil.colorWithAlpha(frame, clamp((int) Math.round(frame.getAlpha() * pulse))));
 		g.setStroke(new BasicStroke(thick));
 		g.drawRoundRect(0, 0, w, h, 8, 8);
 
@@ -376,7 +361,7 @@ class PkpBarOverlay extends Overlay
 		if (k == 1)
 		{
 			Color c = fx.get(0).color;
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha));
+			g.setColor(ColorUtil.colorWithAlpha(c, alpha));
 			g.setStroke(new BasicStroke(ringThick));
 			g.drawRoundRect(0, 0, w, h, 8, 8);
 			return;
@@ -390,7 +375,7 @@ class PkpBarOverlay extends Overlay
 		for (int i = 0; i < k; i++)
 		{
 			Color c = fx.get(i).color;
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha));
+			g.setColor(ColorUtil.colorWithAlpha(c, alpha));
 			g.setStroke(new BasicStroke(ringThick, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f,
 				new float[]{seg, seg * (k - 1)}, march + i * seg));
 			g.drawRoundRect(0, 0, w, h, 8, 8);
@@ -542,7 +527,7 @@ class PkpBarOverlay extends Overlay
 
 	private static Color alpha(Color c, int a)
 	{
-		return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, a)));
+		return ColorUtil.colorWithAlpha(c, Math.max(0, Math.min(255, a)));
 	}
 
 	/**
@@ -568,7 +553,7 @@ class PkpBarOverlay extends Overlay
 
 		// a hard flash at the top of each tick makes a reset unmistakable
 		int alpha = 200 + (int) Math.round(55 * Math.sin(System.currentTimeMillis() / 90.0));
-		g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), clamp(alpha)));
+		g.setColor(ColorUtil.colorWithAlpha(c, clamp(alpha)));
 		g.fillRoundRect(pad, y, Math.max(0, lit), band, band, band);
 	}
 

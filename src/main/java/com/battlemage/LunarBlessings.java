@@ -1,30 +1,16 @@
 package com.battlemage;
 
-import java.util.function.BiConsumer;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import net.runelite.api.Actor;
-import net.runelite.api.Client;
-import net.runelite.api.MenuAction;
-import net.runelite.api.Player;
-import net.runelite.api.Skill;
-import net.runelite.api.events.GameTick;
-import net.runelite.api.events.GraphicChanged;
-import net.runelite.api.events.MenuOptionClicked;
-import net.runelite.api.events.StatChanged;
-import net.runelite.api.gameval.SpotanimID;
-import net.runelite.api.gameval.VarbitID;
+import java.util.*;
+import java.util.function.*;
+import javax.inject.*;
+import net.runelite.api.*;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.*;
+import net.runelite.api.gameval.*;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.Subscribe;
-import net.runelite.client.party.PartyMember;
-import net.runelite.client.party.PartyService;
+import net.runelite.client.party.*;
 import net.runelite.client.util.Text;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.LongConsumer;
-import java.util.function.LongPredicate;
-import java.util.function.Predicate;
-import net.runelite.api.coords.WorldPoint;
 
 /**
  * Lunar support spells between party members:

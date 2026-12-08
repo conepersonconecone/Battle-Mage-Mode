@@ -1,26 +1,14 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.Polygon;
-import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.awt.Shape;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
 import java.awt.geom.Area;
 import java.util.List;
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import javax.inject.*;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
-import net.runelite.client.ui.overlay.OverlayPriority;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * Faction-less and wearing something the four gods don't all allow: the whole game goes dark, except
@@ -145,7 +133,7 @@ class FactionlessBlackoutOverlay extends Overlay
 			head.addPoint((int) Math.round(ex - ux * 20 + uy * 11), (int) Math.round(ey - uy * 20 - ux * 11));
 			g.fillPolygon(head);
 			final float pulse = (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 220.0));
-			g.setColor(new Color(GOLD.getRed(), GOLD.getGreen(), GOLD.getBlue(), (int) (120 + 135 * pulse)));
+			g.setColor(ColorUtil.colorWithAlpha(GOLD, (int) (120 + 135 * pulse)));
 			g.setStroke(new BasicStroke(3f));
 			g.drawRoundRect(tab.x - 3, tab.y - 3, tab.width + 6, tab.height + 6, 8, 8);
 		}

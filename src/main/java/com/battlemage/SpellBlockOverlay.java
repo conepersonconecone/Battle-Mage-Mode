@@ -1,19 +1,14 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Graphics2D;
-import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.util.ArrayList;
+import net.runelite.client.util.Text;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.util.*;
 import java.util.List;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * Spellbook restriction visuals.
@@ -66,7 +61,7 @@ class SpellBlockOverlay extends Overlay
 			{
 				double blink = 0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 320.0);
 				int a = (int) Math.round(60 + 40 * blink);
-				g.setColor(new Color(state.getRed(), state.getGreen(), state.getBlue(), a));
+				g.setColor(ColorUtil.colorWithAlpha(state, a));
 				g.fillRect(union[0].x, union[0].y, union[0].width, union[0].height);
 			}
 			for (Rectangle b : spells)
@@ -141,7 +136,7 @@ class SpellBlockOverlay extends Overlay
 			return true;
 		}
 		String n = w.getName();
-		return n != null && !n.replaceAll("<[^>]*>", "").trim().isEmpty();
+		return n != null && !Text.removeTags(n).trim().isEmpty();
 	}
 
 	// ---------------------------------------------------------------- normal / overload

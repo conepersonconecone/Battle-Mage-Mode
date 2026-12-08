@@ -1,14 +1,10 @@
 package com.battlemage;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import net.runelite.api.Client;
-import net.runelite.api.MenuAction;
-import net.runelite.api.Player;
-import net.runelite.api.PlayerComposition;
+import java.util.Arrays;
+import javax.inject.*;
+import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.kit.KitType;
-import java.util.Arrays;
 
 /**
  * After dying to Brutus without a Cowbell amulet: you respawn dressed as a clown, do the Jig, then

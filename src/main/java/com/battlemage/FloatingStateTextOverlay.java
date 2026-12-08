@@ -1,22 +1,13 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.Shape;
-import java.util.ArrayList;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.util.*;
 import java.util.List;
 import javax.inject.Inject;
-import net.runelite.api.Client;
-import net.runelite.api.Player;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.api.*;
 import net.runelite.api.Point;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * The in-game style's rising state words: as Depletion, Overload or Critical Overload starts, its name
@@ -125,7 +116,7 @@ class FloatingStateTextOverlay extends Overlay
 			g.setColor(new Color(0, 0, 0, Math.min(255, a * 9 / 10)));
 			g.setStroke(new BasicStroke(Math.max(2.5f, size / 7f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.draw(glyphs);
-			g.setColor(new Color(w.color.getRed(), w.color.getGreen(), w.color.getBlue(), a));
+			g.setColor(ColorUtil.colorWithAlpha(w.color, a));
 			g.fill(glyphs);
 		}
 		return null;

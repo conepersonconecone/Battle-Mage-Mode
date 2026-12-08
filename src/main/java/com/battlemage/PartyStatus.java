@@ -1,8 +1,7 @@
 package com.battlemage;
 
 import java.awt.Color;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 /**
  * How a party member's PKP state reads: Critical Overload, Overload or Depletion, the only states

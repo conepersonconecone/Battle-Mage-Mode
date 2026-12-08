@@ -1,24 +1,10 @@
 package com.battlemage;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import net.runelite.api.Animation;
-import net.runelite.api.AnimationController;
-import net.runelite.api.Client;
-import net.runelite.api.GameState;
-import net.runelite.api.JagexColor;
-import net.runelite.api.Model;
-import net.runelite.api.ModelData;
-import net.runelite.api.Player;
-import net.runelite.api.RuneLiteObject;
+import java.util.*;
+import javax.inject.*;
+import net.runelite.api.*;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.util.Text;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * The Soul aura: the game's own Soul Wars glow (the one shown under a player who has just

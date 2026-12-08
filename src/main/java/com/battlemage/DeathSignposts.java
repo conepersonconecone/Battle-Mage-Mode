@@ -1,25 +1,13 @@
 package com.battlemage;
 
 import java.awt.Shape;
-import java.util.ArrayList;
-import java.util.List;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import net.runelite.api.ChatMessageType;
-import net.runelite.api.Client;
-import net.runelite.api.MenuAction;
-import net.runelite.api.MenuEntry;
-import net.runelite.api.Model;
-import net.runelite.api.ModelData;
-import net.runelite.api.Perspective;
-import net.runelite.api.Point;
-import net.runelite.api.RuneLiteObject;
-import net.runelite.api.WorldView;
-import net.runelite.api.coords.LocalPoint;
-import net.runelite.api.coords.WorldPoint;
+import java.util.*;
+import java.util.function.Consumer;
+import javax.inject.*;
+import net.runelite.api.*;
+import net.runelite.api.coords.*;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.client.eventbus.Subscribe;
-import java.util.function.Consumer;
 
 /**
  * Where a party member died: a signpost (the Exam Centre's) drops out of the sky onto the tile, stands

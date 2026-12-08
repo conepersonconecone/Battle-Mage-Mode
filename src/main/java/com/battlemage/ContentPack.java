@@ -1,9 +1,6 @@
 package com.battlemage;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Deserialised shape of {@code /battlemage-codex.json} - the bundled content pack that holds every

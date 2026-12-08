@@ -3,23 +3,15 @@ package com.battlemage;
 import com.battlemage.ChatDialogue.Line;
 import com.battlemage.ChatDialogue.Mood;
 import com.battlemage.ChatDialogue.Option;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import net.runelite.api.Client;
-import net.runelite.api.MenuAction;
-import net.runelite.api.MenuEntry;
-import net.runelite.api.NPC;
-import net.runelite.api.Player;
+import java.util.*;
+import java.util.function.Consumer;
+import javax.inject.*;
+import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.api.events.MenuEntryAdded;
-import net.runelite.api.events.MenuOptionClicked;
+import net.runelite.api.events.*;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.util.Text;
-import java.util.function.Consumer;
 
 /**
  * The Wise Old Man of Draynor Village, keeper of the oath.

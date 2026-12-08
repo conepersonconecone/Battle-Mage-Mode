@@ -1,24 +1,13 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.awt.geom.Area;
-import java.awt.geom.RoundRectangle2D;
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.awt.geom.*;
+import javax.inject.*;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
-import net.runelite.client.ui.overlay.OverlayPriority;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * CRITICAL OVERLOAD takes your inventory away: every slot goes dark but the Cowbell amulet's, until it
@@ -91,7 +80,7 @@ class CriticalBlackoutOverlay extends Overlay
 		g.fill(dark);
 
 		// a pulsing frame in the critical colour, and the state's name across the top
-		g.setColor(new Color(crit.getRed(), crit.getGreen(), crit.getBlue(), (int) (110 + 120 * pulse)));
+		g.setColor(ColorUtil.colorWithAlpha(crit, (int) (110 + 120 * pulse)));
 		g.setStroke(new BasicStroke(2f));
 		g.drawRect(box.x - 2, box.y - 2, box.width + 4, box.height + 4);
 		if (bell != null)
@@ -106,7 +95,7 @@ class CriticalBlackoutOverlay extends Overlay
 		final int ty = bell != null && bell.y < box.y + 30 ? box.y + box.height - 8 : box.y + fm.getAscent() + 4;
 		g.setColor(new Color(0, 0, 0, 230));
 		g.drawString(text, tx + 1, ty + 1);
-		g.setColor(new Color(crit.getRed(), crit.getGreen(), crit.getBlue(), (int) (170 + 85 * pulse)));
+		g.setColor(ColorUtil.colorWithAlpha(crit, (int) (170 + 85 * pulse)));
 		g.drawString(text, tx, ty);
 		return null;
 	}

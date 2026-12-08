@@ -1,53 +1,19 @@
 package com.battlemage;
 
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
-import java.util.Hashtable;
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.ImageIcon;
-import javax.swing.JButton;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JSlider;
-import javax.swing.SwingConstants;
-import javax.swing.SwingUtilities;
-import net.runelite.client.ui.ColorScheme;
-import net.runelite.client.util.LinkBrowser;
-import net.runelite.client.ui.FontManager;
-import net.runelite.client.ui.PluginPanel;
-import java.awt.BasicStroke;
-import java.awt.FlowLayout;
-import java.awt.Graphics;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.GridLayout;
-import java.awt.Image;
-import java.awt.Rectangle;
-import java.awt.RenderingHints;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.awt.event.*;
 import java.awt.geom.Ellipse2D;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Iterator;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.util.*;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Random;
 import java.util.function.Consumer;
 import javax.imageio.ImageIO;
+import javax.swing.*;
 import javax.swing.Timer;
+import net.runelite.client.ui.*;
+import net.runelite.client.util.LinkBrowser;
 
 /**
  * The side panel: which god is in force, what it has cost so far, and how to change it.
@@ -859,7 +825,7 @@ class BattleMagePanel extends PluginPanel
 
 	private static Color withAlpha(Color c, int a)
 	{
-		return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, a)));
+		return ColorUtil.colorWithAlpha(c, Math.max(0, Math.min(255, a)));
 	}
 
 	// ------------------------------------------------------------------ icons

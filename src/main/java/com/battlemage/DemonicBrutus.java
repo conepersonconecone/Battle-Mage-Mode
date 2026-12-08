@@ -1,21 +1,10 @@
 package com.battlemage;
 
-import java.util.ArrayList;
-import java.util.List;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import net.runelite.api.Animation;
-import net.runelite.api.Client;
-import net.runelite.api.Model;
-import net.runelite.api.ModelData;
-import net.runelite.api.NPC;
-import net.runelite.api.NPCComposition;
-import net.runelite.api.Renderable;
-import net.runelite.api.RuneLiteObject;
-import net.runelite.api.WorldView;
+import java.util.*;
+import javax.inject.*;
+import net.runelite.api.*;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.client.callback.Hooks;
-import java.util.Locale;
 
 /**
  * Dying beside Brutus without a Cowbell amulet: Brutus turns into a ring of Demonic Brutuses that

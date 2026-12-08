@@ -1,7 +1,6 @@
 package com.battlemage;
 
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import javax.inject.*;
 
 /**
  * The combat-level limits on the oath:

@@ -1,33 +1,15 @@
 package com.battlemage;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Random;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import net.runelite.api.Animation;
-import net.runelite.api.Client;
-import net.runelite.api.CollisionData;
-import net.runelite.api.CollisionDataFlag;
-import net.runelite.api.Model;
-import net.runelite.api.ModelData;
-import net.runelite.api.NPC;
-import net.runelite.api.NPCComposition;
-import net.runelite.api.Player;
-import net.runelite.api.RuneLiteObject;
-import net.runelite.api.WorldView;
-import net.runelite.api.coords.LocalPoint;
-import net.runelite.api.coords.WorldPoint;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import javax.inject.*;
+import net.runelite.api.*;
+import net.runelite.api.coords.*;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.eventbus.Subscribe;
-import net.runelite.client.party.PartyMember;
-import net.runelite.client.party.PartyService;
+import net.runelite.client.party.*;
 import net.runelite.client.util.Text;
-import java.util.EnumMap;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Ringing the Cowbell amulet, seen.

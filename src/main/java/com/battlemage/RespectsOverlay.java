@@ -1,23 +1,13 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.Shape;
-import java.util.ArrayList;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.util.*;
 import java.util.List;
-import javax.inject.Inject;
-import javax.inject.Singleton;
-import net.runelite.api.Client;
-import net.runelite.api.Player;
+import javax.inject.*;
+import net.runelite.api.*;
 import net.runelite.api.Point;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * "___ paid their respects": rises from over your head and fades when a party member pays their
@@ -95,7 +85,7 @@ class RespectsOverlay extends Overlay
 			g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 			g.setColor(new Color(0, 0, 0, a * 9 / 10));
 			g.draw(glyphs);
-			g.setColor(new Color(GOLD.getRed(), GOLD.getGreen(), GOLD.getBlue(), a));
+			g.setColor(ColorUtil.colorWithAlpha(GOLD, a));
 			g.fill(glyphs);
 		}
 		return null;

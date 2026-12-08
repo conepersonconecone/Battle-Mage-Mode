@@ -1,23 +1,14 @@
 package com.battlemage;
 
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.Shape;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.util.*;
 import java.util.List;
-import java.util.Map;
 import javax.inject.Inject;
-import net.runelite.api.Client;
-import net.runelite.api.Player;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.api.*;
+import net.runelite.client.ui.overlay.*;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 import net.runelite.client.util.Text;
-import java.awt.BasicStroke;
-import java.awt.Rectangle;
-import java.awt.Stroke;
 
 /**
  * Party members' PKP state, shown on their characters: an outline that glows in and out in the colour
@@ -144,7 +135,7 @@ class PartyPkpOverlay extends Overlay
 		g.drawLine(cx - r, cy - r, cx + r, cy + r);
 		g.drawLine(cx - r, cy + r, cx + r, cy - r);
 		g.setStroke(new BasicStroke(Math.max(4f, r / 7f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-		g.setColor(new Color(red.getRed(), red.getGreen(), red.getBlue(), a));
+		g.setColor(ColorUtil.colorWithAlpha(red, a));
 		g.drawLine(cx - r, cy - r, cx + r, cy + r);
 		g.drawLine(cx - r, cy + r, cx + r, cy - r);
 		g.setStroke(new BasicStroke(1.3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -163,13 +154,13 @@ class PartyPkpOverlay extends Overlay
 		final Shape hull = p.getConvexHull();
 		if (hull != null)
 		{
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), TINT_ALPHA));
+			g.setColor(ColorUtil.colorWithAlpha(c, TINT_ALPHA));
 			g.fill(hull);
 		}
 		final double period = critical ? GLOW_PERIOD_MS / 2 : GLOW_PERIOD_MS;
 		final double breath = 0.5 + 0.5 * Math.sin(now * 2 * Math.PI / period);
 		final int alpha = (int) (70 + 170 * breath);
 		final int feather = 1 + (int) Math.round(3 * breath);
-		outlines.drawOutline(p, critical ? 3 : 2, new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha), feather);
+		outlines.drawOutline(p, critical ? 3 : 2, ColorUtil.colorWithAlpha(c, alpha), feather);
 	}
 }

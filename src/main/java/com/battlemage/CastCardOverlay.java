@@ -1,25 +1,14 @@
 package com.battlemage;
 
-import java.awt.Color;
-import java.awt.Composite;
-import java.awt.AlphaComposite;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.GradientPaint;
-import java.awt.Paint;
-import java.awt.RenderingHints;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.client.game.SpriteManager;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
-import java.awt.BasicStroke;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * "Cast cards" menu mode: instead of a persistent battle menu, each cast drops a single card in from the
@@ -178,7 +167,7 @@ class CastCardOverlay extends Overlay
 				g.setPaint(oldPaint);
 			}
 
-			g.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(), 235));
+			g.setColor(ColorUtil.colorWithAlpha(col, 235));
 			g.setStroke(new BasicStroke(2f));
 			g.draw(box);
 

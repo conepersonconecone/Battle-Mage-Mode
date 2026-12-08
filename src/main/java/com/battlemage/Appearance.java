@@ -1,18 +1,14 @@
 package com.battlemage;
 
-import java.awt.Color;
-import java.awt.Rectangle;
+import java.awt.*;
 import java.awt.event.MouseEvent;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
-import javax.inject.Inject;
-import javax.inject.Singleton;
+import javax.inject.*;
 import net.runelite.api.Client;
 import net.runelite.client.config.ConfigManager;
-import net.runelite.client.input.MouseAdapter;
-import net.runelite.client.input.MouseManager;
+import net.runelite.client.input.*;
 
 /**
  * Every visual setting the overlays read, with a draft layer on top for the side panel's

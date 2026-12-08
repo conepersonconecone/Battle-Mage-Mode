@@ -1,16 +1,11 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.EnumMap;
-import java.util.Locale;
-import java.util.Map;
+import java.io.*;
+import java.util.*;
 import javax.imageio.ImageIO;
 import lombok.extern.slf4j.Slf4j;
 
@@ -128,6 +123,6 @@ final class FactionSigils
 
 	static Color alpha(Color c, int a)
 	{
-		return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.max(0, Math.min(255, a)));
+		return ColorUtil.colorWithAlpha(c, Math.max(0, Math.min(255, a)));
 	}
 }

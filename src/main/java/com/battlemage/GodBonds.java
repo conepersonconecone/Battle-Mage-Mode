@@ -1,15 +1,9 @@
 package com.battlemage;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import net.runelite.api.Client;
-import net.runelite.api.Player;
+import java.util.*;
+import net.runelite.api.*;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.util.Text;
-import java.util.HashMap;
 
 /**
  * The god bonds: when members of your group sworn to the same god are playing together (same world,

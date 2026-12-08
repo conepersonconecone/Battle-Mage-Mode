@@ -1,88 +1,36 @@
 package com.battlemage;
 
 import com.google.inject.Provides;
-import java.awt.Color;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
+import java.awt.*;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.concurrent.*;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
-import net.runelite.api.Actor;
-import net.runelite.api.Client;
-import net.runelite.api.EquipmentInventorySlot;
-import net.runelite.api.GameState;
-import net.runelite.api.Hitsplat;
+import net.runelite.api.*;
 import net.runelite.api.InventoryID;
-import net.runelite.api.Item;
-import net.runelite.api.ItemComposition;
-import net.runelite.api.ItemContainer;
-import net.runelite.api.MenuAction;
-import net.runelite.api.MenuEntry;
-import net.runelite.api.NPC;
+import net.runelite.api.Point;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.*;
+import net.runelite.api.gameval.*;
 import net.runelite.api.gameval.ItemID;
-import net.runelite.api.gameval.VarbitID;
-import net.runelite.api.Player;
-import net.runelite.api.Quest;
-import net.runelite.api.QuestState;
-import net.runelite.api.Skill;
-import net.runelite.api.events.AnimationChanged;
-import net.runelite.api.ChatMessageType;
-import net.runelite.api.events.ChatMessage;
-import net.runelite.api.events.ClientTick;
-import net.runelite.api.events.GameStateChanged;
-import net.runelite.api.events.GameTick;
-import net.runelite.api.events.HitsplatApplied;
-import net.runelite.api.events.ItemContainerChanged;
-import net.runelite.api.events.MenuEntryAdded;
-import net.runelite.api.events.MenuOptionClicked;
-import net.runelite.api.events.PostMenuSort;
-import net.runelite.api.events.StatChanged;
+import net.runelite.api.gameval.SpriteID;
+import net.runelite.api.kit.KitType;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
-import net.runelite.client.eventbus.EventBus;
-import net.runelite.client.eventbus.Subscribe;
-import net.runelite.client.game.ItemManager;
-import net.runelite.client.plugins.Plugin;
-import net.runelite.client.plugins.PluginDescriptor;
-import net.runelite.client.ui.ClientToolbar;
-import net.runelite.client.ui.NavigationButton;
-import net.runelite.client.ui.overlay.OverlayManager;
-import net.runelite.client.game.ItemEquipmentStats;
-import net.runelite.client.game.ItemStats;
-import net.runelite.client.util.Text;
-import java.awt.Rectangle;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayDeque;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Random;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedDeque;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import net.runelite.api.HitsplatID;
-import net.runelite.api.PlayerComposition;
-import net.runelite.api.Point;
-import net.runelite.api.events.MenuOpened;
-import net.runelite.api.gameval.SpriteID;
-import net.runelite.api.kit.KitType;
-import net.runelite.client.game.SpriteManager;
-import net.runelite.client.party.PartyDataService;
-import net.runelite.client.party.PartyDataType;
+import net.runelite.client.eventbus.*;
+import net.runelite.client.game.*;
+import net.runelite.client.party.*;
+import net.runelite.client.plugins.*;
 import net.runelite.client.task.Schedule;
+import net.runelite.client.ui.*;
+import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.Text;
 
 @Slf4j
 @PluginDescriptor(
@@ -1765,7 +1713,7 @@ public class BattleMagePlugin extends Plugin
 				continue;
 			}
 			String opt = entries[i].getOption();
-			opt = opt == null ? "" : opt.replaceAll("<[^>]*>", "").trim().toLowerCase(Locale.ROOT);
+			opt = opt == null ? "" : Text.removeTags(opt).trim().toLowerCase(Locale.ROOT);
 			boolean match = exempt ? opt.startsWith("teleport") : opt.equals("use");
 			if (match)
 			{
@@ -1818,7 +1766,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			return false;
 		}
-		String name = raw.replaceAll("<[^>]*>", "").trim().toLowerCase(Locale.ROOT);
+		String name = Text.removeTags(raw).trim().toLowerCase(Locale.ROOT);
 		if (name.isEmpty())
 		{
 			return false;
@@ -2062,7 +2010,7 @@ public class BattleMagePlugin extends Plugin
 	 */
 	Color spellBlockColor(String rawName, boolean castable)
 	{
-		String c = rawName == null ? "" : rawName.replaceAll("<[^>]*>", "").trim();
+		String c = rawName == null ? "" : Text.removeTags(rawName).trim();
 
 		// seated: even an allowed PK (PKP-costing) spell can't be cast while sitting
 		if (rules.blockCastWhileSeated() && isSitting() && !c.isEmpty() && costForSpell(c) > 0)
@@ -2089,7 +2037,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			return false;
 		}
-		return teleportActions.contains(option.replaceAll("<[^>]*>", "").trim().toLowerCase(Locale.ROOT));
+		return teleportActions.contains(Text.removeTags(option).trim().toLowerCase(Locale.ROOT));
 	}
 
 	/**
@@ -2112,7 +2060,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			return false;
 		}
-		if (!cannonSetupActions.contains(option.replaceAll("<[^>]*>", "").trim().toLowerCase(Locale.ROOT)))
+		if (!cannonSetupActions.contains(Text.removeTags(option).trim().toLowerCase(Locale.ROOT)))
 		{
 			return false;
 		}
@@ -2120,7 +2068,7 @@ public class BattleMagePlugin extends Plugin
 		// fallback for the cases where it is blank.
 		String target = event.getTarget();
 		if (target != null
-			&& target.replaceAll("<[^>]*>", "").toLowerCase(Locale.ROOT).contains(cannonKeyword))
+			&& Text.removeTags(target).toLowerCase(Locale.ROOT).contains(cannonKeyword))
 		{
 			return true;
 		}
@@ -2608,7 +2556,7 @@ public class BattleMagePlugin extends Plugin
 			&& (event.getType() == ChatMessageType.GAMEMESSAGE || event.getType() == ChatMessageType.SPAM)
 			&& event.getMessage() != null)
 		{
-			String text = event.getMessage().replaceAll("<[^>]*>", "").toLowerCase(Locale.ROOT);
+			String text = Text.removeTags(event.getMessage()).toLowerCase(Locale.ROOT);
 			for (Map.Entry<String, SpecEffect> t : chatTriggerEffects.entrySet())
 			{
 				if (text.contains(t.getKey()))
@@ -2634,7 +2582,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			return;
 		}
-		String plain = msg.replaceAll("<[^>]*>", "");
+		String plain = Text.removeTags(msg);
 		// confirm a real sip; an empty Tea flask gives a different message and so never applies the effect
 		if (plain.toLowerCase(Locale.ROOT).contains(Txt.t("q1p"))
 			&& System.currentTimeMillis() - pendingTeaMs < 4000L)
@@ -5384,7 +5332,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			return null;
 		}
-		String key = name.replaceAll("<[^>]*>", "").trim().toLowerCase(Locale.ROOT);
+		String key = Text.removeTags(name).trim().toLowerCase(Locale.ROOT);
 		if (key.isEmpty())
 		{
 			return null;
@@ -5408,7 +5356,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			return false;
 		}
-		String c = name.replaceAll("<[^>]*>", "").trim().toLowerCase(Locale.ROOT);
+		String c = Text.removeTags(name).trim().toLowerCase(Locale.ROOT);
 		if (c.isEmpty() || !blockedGodSpells.contains(c))
 		{
 			return false;
@@ -5533,7 +5481,7 @@ public class BattleMagePlugin extends Plugin
 			return 0;
 		}
 		int base = baseCostForSpell(name, fam);
-		String key = name.replaceAll("<[^>]*>", "").trim().toLowerCase(Locale.ROOT);
+		String key = Text.removeTags(name).trim().toLowerCase(Locale.ROOT);
 		// worn equipment can only make a spell cheaper: the lowest worn cost that applies wins,
 		// then any set bonus percent with enough pieces on
 		Map<String, Integer> override = wornCostOverride;
@@ -5693,7 +5641,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			return cost;
 		}
-		List<String> targets = costTargets(spell.replaceAll("<[^>]*>", "").trim().toLowerCase(Locale.ROOT), fam);
+		List<String> targets = costTargets(Text.removeTags(spell).trim().toLowerCase(Locale.ROOT), fam);
 		int[] pool = {Math.max(0, wornFreeCastChance)};
 		cost = rollChances(client.getItemContainer(InventoryID.INVENTORY), carriedChanceByItem, targets, cost, pool);
 		cost = rollChances(client.getItemContainer(InventoryID.EQUIPMENT), wornChanceByItem, targets, cost, pool);
@@ -5782,7 +5730,7 @@ public class BattleMagePlugin extends Plugin
 	private String elementOf(String spell)
 	{
 		Set<String> groups = spell == null ? null
-			: spellGroupsBySpell.get(spell.replaceAll("<[^>]*>", "").trim().toLowerCase(Locale.ROOT));
+			: spellGroupsBySpell.get(Text.removeTags(spell).trim().toLowerCase(Locale.ROOT));
 		if (groups == null)
 		{
 			return null;
@@ -6044,7 +5992,7 @@ public class BattleMagePlugin extends Plugin
 	/** The cost before worn equipment: Magic-level cost, then the spell's own, then its family's. */
 	private int baseCostForSpell(String name, PsiAction fam)
 	{
-		String key = name.replaceAll("<[^>]*>", "").trim().toLowerCase(Locale.ROOT);
+		String key = Text.removeTags(name).trim().toLowerCase(Locale.ROOT);
 		int[] byLevel = spellLevelCostByName.get(key);
 		if (byLevel != null && magicLevel() >= byLevel[0])
 		{
@@ -9079,7 +9027,7 @@ public class BattleMagePlugin extends Plugin
 		{
 			return;
 		}
-		String clean = raw.replaceAll("<[^>]*>", "").trim();
+		String clean = Text.removeTags(raw).trim();
 		if (clean.isEmpty())
 		{
 			return;

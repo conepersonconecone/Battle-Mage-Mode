@@ -1,30 +1,15 @@
 package com.battlemage;
 
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Font;
-import java.awt.FontMetrics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.Stroke;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Line2D;
-import java.awt.geom.Path2D;
-import java.awt.geom.Rectangle2D;
-import java.awt.geom.RoundRectangle2D;
+import net.runelite.client.util.ColorUtil;
+import java.awt.*;
+import java.awt.geom.*;
+import java.awt.image.BufferedImage;
+import java.util.*;
 import java.util.List;
 import javax.inject.Inject;
-import net.runelite.client.ui.overlay.Overlay;
-import net.runelite.client.ui.overlay.OverlayLayer;
-import net.runelite.client.ui.overlay.OverlayPosition;
-import java.awt.AlphaComposite;
-import java.awt.Composite;
-import java.awt.Rectangle;
-import java.awt.image.BufferedImage;
-import java.util.ArrayList;
 import net.runelite.api.Client;
 import net.runelite.client.ui.FontManager;
+import net.runelite.client.ui.overlay.*;
 
 /**
  * A row of square badges for the PKP effects that are currently running, each drawn with a symbol instead of
@@ -165,7 +150,7 @@ class EffectTimerOverlay extends Overlay
 		g.setColor(new Color(0, 0, 0, alpha));
 		g.drawString(text, tx + 1, ty + 1);
 		final Color c = e.color;
-		g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha));
+		g.setColor(ColorUtil.colorWithAlpha(c, alpha));
 		g.drawString(text, tx, ty);
 	}
 
@@ -180,14 +165,14 @@ class EffectTimerOverlay extends Overlay
 		// dark body, then a faint tint so the whole badge carries the effect's hue
 		g.setColor(new Color(0, 0, 0, 215));
 		g.fill(box);
-		g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 46));
+		g.setColor(ColorUtil.colorWithAlpha(c, 46));
 		g.fill(box);
 
 		// pulsing border in the effect colour - same colour as this effect's segment on the bar.
 		// An armed-but-not-started effect gets a dashed border and a dimmed symbol, so a freeze waiting
 		// on your next attack reads differently from one that is already locking the bar.
 		final float bw = Math.max(2f, size / 16f);
-		g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha));
+		g.setColor(ColorUtil.colorWithAlpha(c, alpha));
 		g.setStroke(e.pending
 			? new BasicStroke(bw, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f,
 				new float[]{Math.max(3f, size / 7f), Math.max(3f, size / 9f)}, 0f)
@@ -207,7 +192,7 @@ class EffectTimerOverlay extends Overlay
 		// the beer mug sits a touch lower and smaller still, to leave room for its sip count above it
 		final double symY = drunk ? size * 0.51 : size * (hasBottom ? 0.40 : 0.50);
 		final double symR = drunk ? size * 0.145 : size * (hasBottom ? 0.23 : 0.30);
-		g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), e.pending ? 130 : 255));
+		g.setColor(ColorUtil.colorWithAlpha(c, e.pending ? 130 : 255));
 		g.setStroke(new BasicStroke(Math.max(1.8f, size / 15f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		drawSymbol(g, e, size / 2.0, symY, symR);
 
@@ -233,7 +218,7 @@ class EffectTimerOverlay extends Overlay
 			final int ty = size - Math.max(3, size / 12) - fm.getDescent();
 			g.setColor(new Color(0, 0, 0, 235));
 			g.drawString(bottom, tx + 1, ty + 1);
-			g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), e.pending ? 160 : 255));
+			g.setColor(ColorUtil.colorWithAlpha(c, e.pending ? 160 : 255));
 			g.drawString(bottom, tx, ty);
 		}
 
@@ -252,7 +237,7 @@ class EffectTimerOverlay extends Overlay
 
 		g.setColor(new Color(0, 0, 0, 240));
 		g.fillOval(bx, by, d, d);
-		g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 255));
+		g.setColor(ColorUtil.colorWithAlpha(c, 255));
 		g.setStroke(new BasicStroke(Math.max(1.5f, size / 24f)));
 		g.drawOval(bx, by, d, d);
 
