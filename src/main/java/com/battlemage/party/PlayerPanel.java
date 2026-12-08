@@ -26,33 +26,18 @@
  */
 package com.battlemage.party;
 
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.*;
+import java.awt.event.*;
 import java.awt.image.BufferedImage;
-import java.util.HashMap;
-import java.util.Map;
-import javax.swing.ImageIcon;
-import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
-import javax.swing.border.CompoundBorder;
-import javax.swing.border.EmptyBorder;
-import javax.swing.border.MatteBorder;
-import net.runelite.api.EquipmentInventorySlot;
-import net.runelite.api.Prayer;
-import net.runelite.api.Skill;
+import java.util.*;
+import javax.swing.*;
+import javax.swing.border.*;
+import net.runelite.api.*;
 import net.runelite.api.gameval.SpriteID;
-import net.runelite.client.game.AlternateSprites;
-import net.runelite.client.game.ItemManager;
-import net.runelite.client.game.SpriteManager;
-import net.runelite.client.ui.ColorScheme;
-import net.runelite.client.ui.DynamicGridLayout;
-import net.runelite.client.ui.components.materialtabs.MaterialTab;
-import net.runelite.client.ui.components.materialtabs.MaterialTabGroup;
-import net.runelite.client.util.AsyncBufferedImage;
-import net.runelite.client.util.ImageUtil;
+import net.runelite.client.game.*;
+import net.runelite.client.ui.*;
+import net.runelite.client.ui.components.materialtabs.*;
+import net.runelite.client.util.*;
 
 /**
  * One party member: the banner, and (opened by clicking it) Inventory, Equipment, Prayers and Skills

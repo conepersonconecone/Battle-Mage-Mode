@@ -24,20 +24,14 @@
  */
 package com.battlemage.party;
 
+import java.awt.*;
+import java.util.*;
+import java.util.List;
+import javax.swing.*;
 import net.runelite.api.Skill;
 import net.runelite.api.gameval.SpriteID;
 import net.runelite.client.game.SpriteManager;
-import net.runelite.client.ui.DynamicGridLayout;
-import net.runelite.client.ui.PluginPanel;
-
-import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
+import net.runelite.client.ui.*;
 import static net.runelite.api.Skill.AGILITY;
 import static net.runelite.api.Skill.ATTACK;
 import static net.runelite.api.Skill.CONSTRUCTION;
@@ -62,9 +56,6 @@ import static net.runelite.api.Skill.SMITHING;
 import static net.runelite.api.Skill.STRENGTH;
 import static net.runelite.api.Skill.THIEVING;
 import static net.runelite.api.Skill.WOODCUTTING;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.EnumMap;
 
 public class PlayerSkillsPanel extends JPanel
 {

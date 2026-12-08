@@ -25,10 +25,8 @@
 package com.battlemage.party;
 
 import java.awt.image.BufferedImage;
-import javax.swing.ImageIcon;
-import javax.swing.JLabel;
-import net.runelite.client.util.ImageUtil;
-import net.runelite.client.util.QuantityFormatter;
+import javax.swing.*;
+import net.runelite.client.util.*;
 
 public class EquipmentPanelSlot extends JLabel
 {

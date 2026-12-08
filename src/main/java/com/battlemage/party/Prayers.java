@@ -26,14 +26,8 @@
  */
 package com.battlemage.party;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import net.runelite.api.Client;
-import net.runelite.api.Prayer;
+import java.util.*;
+import net.runelite.api.*;
 
 /**
  * Every prayer's state for one party member. Which prayers are switched on comes from RuneLite's own

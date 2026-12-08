@@ -24,14 +24,12 @@
  */
 package com.battlemage.party;
 
+import java.awt.Dimension;
+import java.awt.image.BufferedImage;
+import javax.swing.*;
 import net.runelite.api.SpriteID;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.util.Text;
-
-import javax.swing.ImageIcon;
-import javax.swing.JLabel;
-import java.awt.Dimension;
-import java.awt.image.BufferedImage;
 
 
 public class PrayerSlot extends JLabel

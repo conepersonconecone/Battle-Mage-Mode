@@ -24,17 +24,12 @@
  */
 package com.battlemage.party;
 
-import net.runelite.client.game.ItemManager;
-import net.runelite.client.ui.DynamicGridLayout;
-import net.runelite.client.ui.PluginPanel;
-
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import java.awt.Color;
-import java.awt.Dimension;
-import java.util.Arrays;
-import java.util.Objects;
+import java.awt.*;
+import java.util.*;
 import java.util.stream.Collectors;
+import javax.swing.*;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.*;
 
 public class PlayerInventoryPanel extends JPanel
 {

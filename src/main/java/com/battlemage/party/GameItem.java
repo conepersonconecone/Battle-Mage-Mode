@@ -26,8 +26,7 @@
  */
 package com.battlemage.party;
 
-import net.runelite.api.Item;
-import net.runelite.api.ItemComposition;
+import net.runelite.api.*;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.util.QuantityFormatter;
 

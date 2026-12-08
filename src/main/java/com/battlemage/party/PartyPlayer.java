@@ -26,20 +26,11 @@
  */
 package com.battlemage.party;
 
-import java.util.EnumMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import net.runelite.api.EquipmentInventorySlot;
-import net.runelite.api.Experience;
-import net.runelite.api.Skill;
+import java.util.*;
+import net.runelite.api.*;
 import net.runelite.api.gameval.ItemID;
-import net.runelite.client.game.ItemManager;
-import net.runelite.client.game.ItemVariationMapping;
+import net.runelite.client.game.*;
 import net.runelite.client.party.PartyMember;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
 
 /**
  * Everything the party panel shows about one party member, apart from their Battle Mage state.

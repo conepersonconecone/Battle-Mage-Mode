@@ -24,28 +24,15 @@
  */
 package com.battlemage.party;
 
-import java.awt.Color;
-import java.awt.Dimension;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
+import java.awt.*;
 import java.awt.image.BufferedImage;
-import java.util.HashMap;
-import java.util.Map;
-import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
-import javax.swing.border.Border;
-import javax.swing.border.EmptyBorder;
-import net.runelite.api.EquipmentInventorySlot;
-import net.runelite.api.SpriteID;
-import net.runelite.client.game.ItemManager;
-import net.runelite.client.game.SpriteManager;
+import java.util.*;
+import javax.swing.*;
+import javax.swing.border.*;
+import net.runelite.api.*;
+import net.runelite.client.game.*;
 import net.runelite.client.ui.PluginPanel;
-import net.runelite.client.util.AsyncBufferedImage;
-import net.runelite.client.util.ImageUtil;
-import java.util.Collections;
-import java.util.EnumMap;
+import net.runelite.client.util.*;
 
 public class PlayerEquipmentPanel extends JPanel
 {

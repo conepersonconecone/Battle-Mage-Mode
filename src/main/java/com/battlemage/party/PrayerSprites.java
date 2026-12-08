@@ -26,10 +26,9 @@
  */
 package com.battlemage.party;
 
-import net.runelite.api.Client;
-import net.runelite.api.Prayer;
+import net.runelite.api.*;
+import net.runelite.api.gameval.*;
 import net.runelite.api.gameval.SpriteID;
-import net.runelite.api.gameval.VarbitID;
 
 /** Each prayer in prayer-book order, with its on/off sprites and the item id the game's usable-check takes. */
 public enum PrayerSprites
